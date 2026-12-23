@@ -1,0 +1,237 @@
+//! Entity queries for systems.
+//!
+//! Provides [`Query`], which allows systems to retrieve and iterate over
+//! entities whose components match specified query data and filters.
+//! Includes [`With`] and [`Without`] for filtering entities by component
+//! presence.
+//!
+//! Query data determines which components are accessed and whether they
+//! are accessed immutably or mutably. An optional filter further restricts
+//! which entities match without adding those components to the returned
+//! query data.
+//!
+//! Queries can retrieve data for individual entities, check whether an
+//! entity matches, or iterate over all matching entities. Mutable query
+//! operations are available when the query data supports mutable access.
+
+use self::data::QueryData;
+use self::filter::QueryFilter;
+use crate::entity::{Entity, EntityData};
+use crate::system::access::{ParamAccess, SystemAccess};
+use crate::system::param::SystemParam;
+use crate::world::World;
+use std::marker::PhantomData;
+use std::rc::Rc;
+use std::slice;
+use crate::system::param::query::data::QueryDataMut;
+
+/// Provides access to entities matching specified query data and filters.
+///
+/// `D` determines which components are accessed and how they are accessed.
+/// `F` restricts which entities match the query without adding components
+/// to the returned query data.
+///
+/// The filter defaults to `()`, which imposes no additional filtering.
+/// Use [`With`] and [`Without`] to match entities based on component
+/// presence or absence.
+///
+/// Queries can retrieve data for individual entities or iterate over all
+/// matching entities. Mutable access is available when `D` supports mutable
+/// query data.
+pub struct Query<D: QueryData, F: QueryFilter = ()> {
+    world: Rc<World>,
+    _marker: PhantomData<fn() -> (D, F)>,
+}
+
+impl<D: QueryData, F: QueryFilter> Query<D, F> {
+    fn new(world: &Rc<World>) -> Self {
+        Self {
+            world: Rc::clone(world),
+            _marker: PhantomData,
+        }
+    }
+
+    /// Returns the query data for an entity if it matches the query.
+    ///
+    /// Returns `None` if the entity is not alive or does not satisfy the query's
+    /// component requirements and filter.
+    pub fn get(&self, id: Entity) -> Option<D::Item<'_>> {
+        let (state, slot) = locate::<D, F>(&self.world, id)?;
+        Some(D::fetch(state, slot))
+    }
+
+
+    /// Returns the query data for each provided entity that matches the query.
+    ///
+    /// Entities that are not alive or do not match the query are omitted from
+    /// the returned vector. The remaining items retain the order of the input
+    /// entities.
+    ///
+    /// If an entity occurs more than once in the input, it is included once for
+    /// each occurrence.
+    pub fn get_many(&self, ids: &[Entity]) -> Vec<D::Item<'_>> {
+        ids.iter()
+            .flat_map(|&id| self.get(id))
+            .collect()
+    }
+
+    /// Returns whether an entity matches the query.
+    ///
+    /// Returns `false` if the entity is not alive or does not satisfy the
+    /// query's component requirements and filter.
+    pub fn has(&self, entity: Entity) -> bool {
+        self.get(entity).is_some()
+    }
+
+    /// Returns an iterator over all entities matching the query.
+    ///
+    /// Each item contains the query data for one matching entity. The iterator
+    /// visits only entities that are alive and satisfy both the query data and
+    /// filter requirements.
+    ///
+    /// The iteration order is unspecified.
+    pub fn iter(&self) -> impl Iterator<Item = D::Item<'_>> {
+        let matches = Matches::<D, F>::new(&self.world);
+        let state = matches.data;
+        matches.map(move |slot| D::fetch(state, slot))
+    }
+
+
+    /// Returns the number of entities matching the query.
+    ///
+    /// This evaluates the query by iterating over its matching entities.
+    pub fn count(&self) -> usize {
+        self.iter().count()
+    }
+
+
+    /// Returns whether the query matches no entities.
+    ///
+    /// Equivalent to checking whether [`count`](Self::count) returns zero.
+    pub fn is_empty(&self) -> bool {
+        self.count() == 0
+    }
+}
+
+impl<D: QueryDataMut, F: QueryFilter> Query<D, F> {
+    /// Returns mutable query data for an entity if it matches the query.
+    ///
+    /// Returns `None` if the entity is not alive or does not satisfy the query's
+    /// component requirements and filter.
+    ///
+    /// This method is available only when the query data supports mutable
+    /// access.
+    pub fn get_mut(&mut self, id: Entity) -> Option<D::ItemMut<'_>> {
+        let (state, slot) = locate::<D, F>(&self.world, id)?;
+        Some(D::fetch_mut(state, slot))
+    }
+
+
+    /// Returns an iterator over mutable query data for all entities matching
+    /// the query.
+    ///
+    /// Each item provides mutable query data for one matching entity. The
+    /// iterator visits only entities that are alive and satisfy both the
+    /// query data and filter requirements.
+    ///
+    /// The iteration order is unspecified.
+    ///
+    /// This method is available only when the query data supports mutable
+    /// access.
+    pub fn iter_mut(&mut self) -> impl Iterator<Item=D::ItemMut<'_>> {
+        let matches = Matches::<D, F>::new(&self.world);
+        let state = matches.data;
+        matches.map(move |slot| D::fetch_mut(state, slot))
+    }
+}
+
+impl<D: QueryData, F: QueryFilter> SystemParam for Query<D, F> {
+    fn access(access: &mut SystemAccess) {
+        access.push(ParamAccess::of_query::<D, F>());
+    }
+
+    fn get_param(world: &Rc<World>) -> Self {
+        Query::new(world)
+    }
+}
+
+fn locate<D: QueryData, F: QueryFilter>(
+    world: &World,
+    id: Entity,
+) -> Option<(D::State<'_>, usize)> {
+    let slot = world.slot_of(id)?;
+    let data = D::state(world);
+    let filter = F::state(world);
+    (D::matches(data, slot) && F::matches(filter, slot)).then_some((data, slot))
+}
+
+fn shorter<'w>(a: Option<&'w [usize]>, b: Option<&'w [usize]>) -> Option<&'w [usize]> {
+    match (a, b) {
+        (Some(a), Some(b)) => Some(if b.len() < a.len() { b } else { a }),
+        (a, None) => a,
+        (None, b) => b,
+    }
+}
+
+enum Candidates<'w> {
+    Dense(slice::Iter<'w, usize>),
+    All {
+        slots: &'w [EntityData],
+        next: usize,
+    },
+}
+
+pub(crate) struct Matches<'w, D: QueryData, F: QueryFilter> {
+    data: D::State<'w>,
+    filter: F::State<'w>,
+    candidates: Candidates<'w>,
+}
+
+impl<'w, D: QueryData, F: QueryFilter> Matches<'w, D, F> {
+    pub(crate) fn new(world: &'w World) -> Self {
+        let data = D::state(world);
+        let filter = F::state(world);
+        let candidates = match shorter(D::driver(data), F::driver(filter)) {
+            Some(slots) => Candidates::Dense(slots.iter()),
+            None => Candidates::All {
+                slots: world.entity_slots(),
+                next: 0,
+            },
+        };
+        Self {
+            data,
+            filter,
+            candidates,
+        }
+    }
+}
+
+impl<D: QueryData, F: QueryFilter> Iterator for Matches<'_, D, F> {
+    type Item = usize;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        loop {
+            let slot = match &mut self.candidates {
+                Candidates::Dense(slots) => *slots.next()?,
+                Candidates::All { slots, next } => loop {
+                    let index = *next;
+                    if index >= slots.len() {
+                        return None;
+                    }
+                    *next += 1;
+                    if slots[index].alive {
+                        break index;
+                    }
+                },
+            };
+            if D::matches(self.data, slot) && F::matches(self.filter, slot) {
+                return Some(slot);
+            }
+        }
+    }
+}
+
+pub(crate) mod data;
+
+pub(crate) mod filter;
+pub use filter::{With, Without};

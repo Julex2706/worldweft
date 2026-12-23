@@ -1,0 +1,123 @@
+//! Resource access parameters for systems.
+//!
+//! Provides [`Res`] and [`ResMut`] for accessing resources through shared
+//! and mutable system parameters.
+//!
+//! Both parameters dereference to the underlying resource, allowing systems
+//! to use resource values directly.
+//!
+//! [`Res`] provides shared access while keeping the resource available in
+//! the world's storage. [`ResMut`] temporarily removes the resource from
+//! storage and restores it when the parameter is dropped, ensuring exclusive
+//! access while it is held.
+//!
+//! Requesting a resource that is not present in the world causes the system
+//! to panic when its parameters are retrieved.
+
+use crate::cell::Slot;
+use crate::resource::Resource;
+use crate::system::access::{ParamAccess, SystemAccess};
+use crate::system::param::SystemParam;
+use crate::world::World;
+use std::any::type_name;
+use std::ops::{Deref, DerefMut};
+use std::rc::Rc;
+
+/// Provides shared access to a resource.
+///
+/// Dereferences to the underlying resource value, allowing the resource to
+/// be accessed through a shared reference.
+///
+/// The resource remains in the world's storage while this parameter exists.
+/// Multiple systems or parameters can therefore hold shared access to the
+/// same resource.
+///
+/// The resource must be present in the world when the parameter is retrieved.
+pub struct Res<T: Resource> {
+    value: Rc<T>,
+    _world: Rc<World>,
+}
+
+impl<T: Resource> Deref for Res<T> {
+    type Target = T;
+
+    fn deref(&self) -> &Self::Target {
+        &self.value
+    }
+}
+
+impl<T: Resource> SystemParam for Res<T> {
+    fn access(access: &mut SystemAccess) {
+        access.push(ParamAccess::of_resource::<T>(type_name::<Res<T>>(), false));
+    }
+
+    fn get_param(world: &Rc<World>) -> Self {
+        Res {
+            value: resource(world).share(),
+            _world: Rc::clone(world),
+        }
+    }
+}
+
+/// Provides exclusive mutable access to a resource.
+///
+/// Dereferences to the underlying resource value, allowing the resource to
+/// be read and modified through shared and mutable references.
+///
+/// The resource is temporarily removed from the world's storage while this
+/// parameter exists and is returned when the parameter is dropped. This
+/// prevents other system parameters from accessing the resource while it is
+/// mutably borrowed.
+///
+/// The resource must be present in the world when the parameter is retrieved.
+pub struct ResMut<T: Resource> {
+    value: Option<Rc<T>>,
+    world: Rc<World>,
+}
+
+impl<T: Resource> Deref for ResMut<T> {
+    type Target = T;
+
+    fn deref(&self) -> &Self::Target {
+        self.value.as_ref().expect("resource already returned")
+    }
+}
+
+impl<T: Resource> DerefMut for ResMut<T> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        self.value
+            .as_mut()
+            .and_then(Rc::get_mut)
+            .expect("resource is not uniquely owned")
+    }
+}
+
+impl<T: Resource> Drop for ResMut<T> {
+    fn drop(&mut self) {
+        if let (Some(slot), Some(value)) = (self.world.resource_slot::<T>(), self.value.take()) {
+            slot.put(value);
+        }
+    }
+}
+
+impl<T: Resource> SystemParam for ResMut<T> {
+    fn access(access: &mut SystemAccess) {
+        access.push(ParamAccess::of_resource::<T>(type_name::<Res<T>>(), true));
+    }
+
+    fn get_param(world: &Rc<World>) -> Self {
+        ResMut {
+            value: Some(resource(world).take()),
+            world: Rc::clone(world),
+        }
+    }
+}
+
+fn resource<T: Resource>(world: &World) -> &Slot<T> {
+    world.resource_slot().unwrap_or_else(|| {
+        panic!(
+            "resource `{}` requested by a system does not exist",
+            type_name::<T>()
+        )
+    })
+}
