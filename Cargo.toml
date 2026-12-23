@@ -1,0 +1,25 @@
+[package]
+name = "worldweft"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+authors = ["Julex2706"]
+description = "A lightweight entity-component system for building interactive worlds in Rust."
+readme = "README.md"
+repository = "https://github.com/Julex2706/worldweft"
+license = "MIT OR Apache-2.0"
+keywords = ["ecs", "gamedev", "terminal", "entity", "queries"]
+categories = ["game-development", "game-engines"]
+
+autobins = false
+default-run = "worldweft-demo"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "worldweft-demo"
+path = "src/bin/demo.rs"
+
+[dependencies]
+crossterm = "0.29.0"
