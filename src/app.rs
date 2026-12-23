@@ -40,6 +40,7 @@
 //! app.run();
 //! ```
 
+use crate::prelude::Plugin;
 use crate::resource::Resource;
 use crate::resource::input::{Input, Key, KeyEvent, KeyEventKind, KeyModifiers};
 use crate::resource::time::Time;
@@ -55,7 +56,6 @@ use std::io::Write;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 use std::{io, thread};
-use crate::prelude::Plugin;
 
 /// The main entry point for configuring and running an ECS application.
 ///

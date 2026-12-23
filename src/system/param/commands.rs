@@ -17,12 +17,12 @@
 //! commands are applied.
 
 use crate::entity::Entity;
+use crate::prelude::Component;
 use crate::system::access::SystemAccess;
 use crate::system::param::SystemParam;
 use crate::world::World;
 use std::cell::RefCell;
 use std::rc::Rc;
-use crate::prelude::Component;
 
 /// Provides deferred commands for modifying the world from a system.
 ///
@@ -71,7 +71,7 @@ impl Commands {
     pub fn entity(&mut self, entity: Entity) -> EntityCommands<'static> {
         EntityCommands {
             target: Target::Deferred(self.shared.clone()),
-            entity
+            entity,
         }
     }
 }

@@ -1,11 +1,11 @@
-use crate::world::World;
-use std::any::TypeId;
-use std::marker::PhantomData;
 use crate::component::Component;
 use crate::component::storage::ComponentStorage;
 use crate::helpers::for_each;
 use crate::system::param::query::data::storage_slots;
 use crate::system::param::query::shorter;
+use crate::world::World;
+use std::any::TypeId;
+use std::marker::PhantomData;
 
 pub trait QueryFilter {
     type State<'w>: Copy;
@@ -63,7 +63,6 @@ impl<T: Component> QueryFilter for With<T> {
         state.is_some_and(|storage| storage.contains(slot))
     }
 }
-
 
 /// Matches entities that do not have the specified component.
 ///

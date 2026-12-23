@@ -8,16 +8,16 @@
 //! is fetched as an owned value, so it remains available independently of
 //! the entity's component storage.
 
+use super::query::Matches;
+use crate::prelude::World;
+use crate::system::access::{ParamAccess, SystemAccess};
+use crate::system::param::SystemParam;
+use crate::system::param::query::data::QueryData;
+use crate::system::param::query::filter::QueryFilter;
 use std::any::type_name;
 use std::marker::PhantomData;
 use std::ops::{Deref, DerefMut};
 use std::rc::Rc;
-use crate::prelude::World;
-use crate::system::access::{ParamAccess, SystemAccess};
-use crate::system::param::query::data::QueryData;
-use crate::system::param::query::filter::QueryFilter;
-use crate::system::param::SystemParam;
-use super::query::Matches;
 
 /// Provides access to query data for exactly one matching entity.
 ///

@@ -12,7 +12,6 @@
 //! systems through [`Res`](crate::system::param::res::Res) or
 //! [`ResMut`](crate::system::param::res::ResMut).
 
-
 /// Tracks whether application termination has been requested.
 ///
 /// The resource stores a flag that can be set through [`request`](Self::request)
@@ -30,9 +29,7 @@ pub struct Exit {
 
 impl Exit {
     pub(crate) fn new() -> Self {
-        Self {
-            requested: false,
-        }
+        Self { requested: false }
     }
 
     /// Requests application termination.

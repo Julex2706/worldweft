@@ -1,6 +1,6 @@
-use std::any::Any;
 use crate::cell::Slot;
 use crate::component::Component;
+use std::any::Any;
 
 const EMPTY: usize = usize::MAX;
 
@@ -24,7 +24,10 @@ impl<T: Component> ComponentStorage<T> {
     }
 
     pub(crate) fn dense_index(&self, slot: usize) -> Option<usize> {
-        self.sparse.get(slot).copied().filter(|&dense| dense != EMPTY)
+        self.sparse
+            .get(slot)
+            .copied()
+            .filter(|&dense| dense != EMPTY)
     }
 
     pub(crate) fn contains(&self, slot: usize) -> bool {

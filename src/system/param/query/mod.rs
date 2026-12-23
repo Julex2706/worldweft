@@ -19,11 +19,11 @@ use self::filter::QueryFilter;
 use crate::entity::{Entity, EntityData};
 use crate::system::access::{ParamAccess, SystemAccess};
 use crate::system::param::SystemParam;
+use crate::system::param::query::data::QueryDataMut;
 use crate::world::World;
 use std::marker::PhantomData;
 use std::rc::Rc;
 use std::slice;
-use crate::system::param::query::data::QueryDataMut;
 
 /// Provides access to entities matching specified query data and filters.
 ///
@@ -60,7 +60,6 @@ impl<D: QueryData, F: QueryFilter> Query<D, F> {
         Some(D::fetch(state, slot))
     }
 
-
     /// Returns the query data for each provided entity that matches the query.
     ///
     /// Entities that are not alive or do not match the query are omitted from
@@ -70,9 +69,7 @@ impl<D: QueryData, F: QueryFilter> Query<D, F> {
     /// If an entity occurs more than once in the input, it is included once for
     /// each occurrence.
     pub fn get_many(&self, ids: &[Entity]) -> Vec<D::Item<'_>> {
-        ids.iter()
-            .flat_map(|&id| self.get(id))
-            .collect()
+        ids.iter().flat_map(|&id| self.get(id)).collect()
     }
 
     /// Returns whether an entity matches the query.
@@ -96,14 +93,12 @@ impl<D: QueryData, F: QueryFilter> Query<D, F> {
         matches.map(move |slot| D::fetch(state, slot))
     }
 
-
     /// Returns the number of entities matching the query.
     ///
     /// This evaluates the query by iterating over its matching entities.
     pub fn count(&self) -> usize {
         self.iter().count()
     }
-
 
     /// Returns whether the query matches no entities.
     ///
@@ -126,7 +121,6 @@ impl<D: QueryDataMut, F: QueryFilter> Query<D, F> {
         Some(D::fetch_mut(state, slot))
     }
 
-
     /// Returns an iterator over mutable query data for all entities matching
     /// the query.
     ///
@@ -138,7 +132,7 @@ impl<D: QueryDataMut, F: QueryFilter> Query<D, F> {
     ///
     /// This method is available only when the query data supports mutable
     /// access.
-    pub fn iter_mut(&mut self) -> impl Iterator<Item=D::ItemMut<'_>> {
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = D::ItemMut<'_>> {
         let matches = Matches::<D, F>::new(&self.world);
         let state = matches.data;
         matches.map(move |slot| D::fetch_mut(state, slot))

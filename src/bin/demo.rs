@@ -325,10 +325,10 @@ impl GameRulesPlugin {
     }
 
     fn exit_detection(mut events: ResMut<Events>, exit: Single<&Position, With<ExitDoor>>) {
-
-        let reached = events.read().find(|PlayerMoved { to, .. }| {
-            exit.x == to.0 && exit.y == to.1
-        }).is_some();
+        let reached = events
+            .read()
+            .find(|PlayerMoved { to, .. }| exit.x == to.0 && exit.y == to.1)
+            .is_some();
 
         if reached {
             events.send(ExitReached);
@@ -494,7 +494,6 @@ impl GamePresentationPlugin {
         }
 
         print!("\x1B[2J\x1B[H");
-
 
         let mut grid = vec![vec!['.'; WIDTH]; HEIGHT];
 

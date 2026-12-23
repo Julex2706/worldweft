@@ -23,8 +23,8 @@
 
 // App, world and plugins
 pub use crate::app::App;
-pub use crate::world::World;
 pub use crate::plugin::Plugin;
+pub use crate::world::World;
 
 // Entities and components.
 pub use crate::component::Component;

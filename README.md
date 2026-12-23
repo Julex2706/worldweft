@@ -235,7 +235,7 @@ The world provides resource operations parallel to component operations:
 | `insert_resource(value)` | Inserts or replaces the resource. |
 | `remove_resource::<T>()` | Removes and returns the resource, if present. |
 
-Systems normally access resources through `Res` and `ResMut`. See [System parameters](#system-parameters).
+Systems normally access resources through `Res` and `ResMut`. See [System parameters](#systems-and-system-parameters).
 
 ## Systems and system parameters
 

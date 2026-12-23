@@ -16,9 +16,9 @@
 //! - [`single`] provides a parameter for accessing exactly one matching entity.
 //! - [`commands`] provides parameters for issuing deferred world commands.
 
-use std::rc::Rc;
 use crate::system::access::SystemAccess;
 use crate::world::World;
+use std::rc::Rc;
 
 pub(super) trait SystemParam {
     fn access(access: &mut SystemAccess);
