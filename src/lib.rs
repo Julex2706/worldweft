@@ -53,3 +53,6 @@ pub mod component;
 pub mod resource;
 
 pub mod system;
+
+#[cfg(test)]
+mod tests;
