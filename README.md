@@ -1,6 +1,6 @@
-successfully downloaded text file (SHA: 322d33ced87693306c67feb6f94f2cd55538664b)# ECS
+# Worldweft
 
-A small entity–component–system (ECS) library for terminal text games, written in Rust.
+A small entity–component–system library for terminal text games, written in Rust.
 
 The crate provides generational entities, typed components and resources, system parameters, filtered queries, deferred world commands, entity hierarchies, typed events, keyboard input, frame timing, and a plugin interface. It includes a terminal-driven application loop, while leaving game rendering and game-specific logic to the application.
 
@@ -42,7 +42,7 @@ The crate provides generational entities, typed components and resources, system
 The prelude contains the types and macros commonly needed to build an application.
 
 ```rust
-use ecs::prelude::*;
+use worldweft::prelude::*;
 
 struct Player;
 
@@ -167,7 +167,7 @@ A component is any `'static` type that implements `Component`. Components are at
 Use `make_component!` to implement the marker trait for your own types:
 
 ```rust
-use ecs::prelude::*;
+use worldweft::prelude::*;
 
 struct Health(u32);
 struct Position { x: i32, y: i32 }
@@ -213,7 +213,7 @@ Component lookups return `None` when the entity is not alive or does not contain
 A resource is application-wide data stored once per type in the world. Any `'static` type can be made a resource with `make_resource!`:
 
 ```rust
-use ecs::prelude::*;
+use worldweft::prelude::*;
 
 struct Score(u32);
 make_resource!(Score);
@@ -253,7 +253,7 @@ Conflict checking applies to parameters within the same system. For example, a s
 Both dereference to the underlying resource value:
 
 ```rust
-use ecs::prelude::*;
+use worldweft::prelude::*;
 
 struct Score(u32);
 make_resource!(Score);
@@ -286,7 +286,7 @@ A requested resource must exist when the system runs. The application creates th
 `Query` provides access to entities matching a data specification and an optional filter.
 
 ```rust
-use ecs::prelude::*;
+use worldweft::prelude::*;
 
 struct Player;
 struct Enemy;
@@ -321,7 +321,7 @@ A query only matches entities that contain all requested component types and sat
 Filters do not add their component types to the returned query data. Filters can be combined in tuples; every filter in the tuple must match.
 
 ```rust
-use ecs::prelude::*;
+use worldweft::prelude::*;
 
 struct Enemy;
 struct Player;
@@ -358,7 +358,7 @@ Do not rely on query iteration order. A query may use whichever available compon
 `Single<D, F>` is a system parameter for cases where exactly one entity must match. It is useful when a system operates on a unique player, camera, cursor, or other singleton entity.
 
 ```rust
-use ecs::prelude::*;
+use worldweft::prelude::*;
 
 struct Player;
 struct Position { x: i32, y: i32 }
@@ -387,7 +387,7 @@ The system panics when it runs if zero or more than one entity matches.
 Systems execute while the world is being accessed by other systems. Structural changes made through `Commands` are therefore queued and applied after all systems have finished for the frame.
 
 ```rust
-use ecs::prelude::*;
+use worldweft::prelude::*;
 
 struct Player;
 struct Projectile;
@@ -453,7 +453,7 @@ A valid hierarchy cannot contain dead entities, duplicate children, self-parenti
 Example:
 
 ```rust
-use ecs::prelude::*;
+use worldweft::prelude::*;
 
 struct Position { x: i32, y: i32 }
 make_component!(Position);
@@ -473,7 +473,7 @@ fn setup(world: &mut World) {
 Events provide typed communication between systems and frames. Define event types with ordinary Rust structs and implement `Event` using `make_event!`:
 
 ```rust
-use ecs::prelude::*;
+use worldweft::prelude::*;
 
 struct Player;
 make_component!(Player);
@@ -612,7 +612,7 @@ The crate handles input and frame execution, but does not impose a rendering API
 A `Plugin` groups reusable application configuration. Implement `Plugin::build` to register resources, startup functions, systems, or other plugins:
 
 ```rust
-use ecs::prelude::*;
+use worldweft::prelude::*;
 
 struct GameplayPlugin;
 
@@ -738,7 +738,7 @@ The world is created by `App`; its constructor is not part of the public API.
 
 ## Design boundaries
 
-This crate focuses on ECS state management and terminal-oriented frame/input handling. It does not prescribe:
+This crate focuses on entity-component-system state management and terminal-oriented frame/input handling. It does not prescribe:
 
 - a rendering or UI framework;
 - a game loop architecture beyond the provided `App`;
