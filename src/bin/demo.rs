@@ -576,7 +576,6 @@ fn main() -> std::io::Result<()> {
         .add_plugin(MovementPlugin)
         .add_plugin(CollectionPlugin)
         .add_plugin(GameRulesPlugin)
-        .add_plugin(GameRulesPlugin)
         .add_plugin(GamePresentationPlugin)
         .run()
 }
