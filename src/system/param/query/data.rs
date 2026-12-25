@@ -181,6 +181,68 @@ impl<T: Component> QueryDataMut for &mut T {
     }
 }
 
+// --- Option ---
+
+impl<D: QueryData> QueryData for Option<D> {
+    type Item<'w> = Option<D::Item<'w>>;
+    type Part<'w> = Option<D::Part<'w>>;
+    type Owned = Option<D::Owned>;
+    type Mutability = D::Mutability;
+    type State<'w> = D::State<'w>;
+
+    fn access(out: &mut Vec<(TypeId, bool)>) {
+        D::access(out)
+    }
+
+    fn state(world: &World) -> Self::State<'_> {
+        D::state(world)
+    }
+
+    fn driver(_: Self::State<'_>) -> Option<&[usize]> {
+        None
+    }
+
+    fn matches(_: Self::State<'_>, _: usize) -> bool {
+        true
+    }
+
+    fn fetch(state: Self::State<'_>, slot: usize) -> Self::Item<'_> {
+        if D::matches(state, slot) {
+            Some(D::fetch(state, slot))
+        } else {
+            None
+        }
+    }
+
+    fn fetch_part(state: Self::State<'_>, slot: usize) -> Self::Part<'_> {
+        if D::matches(state, slot) {
+            Some(D::fetch_part(state, slot))
+        } else {
+            None
+        }
+    }
+
+    fn fetch_owned(world: &Rc<World>, slot: usize) -> Self::Owned {
+        if D::matches(D::state(world), slot) {
+            Some(D::fetch_owned(world, slot))
+        } else {
+            None
+        }
+    }
+}
+
+impl<D: QueryDataMut> QueryDataMut for Option<D> {
+    type ItemMut<'w> = Option<D::ItemMut<'w>>;
+
+    fn fetch_mut(state: Self::State<'_>, slot: usize) -> Self::ItemMut<'_> {
+        if D::matches(state, slot) {
+            Some(D::fetch_mut(state, slot))
+        } else {
+            None
+        }
+    }
+}
+
 // --- Tuples ---
 
 macro_rules! combined_mutability {
