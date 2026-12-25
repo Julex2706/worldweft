@@ -308,6 +308,7 @@ The query data determines what each match yields:
 - `&T` reads a component.
 - `&mut T` reads and mutates a component.
 - `Entity` yields the entity identifier.
+- `Option<D>` optionally fetches query data. It yields `Some` when the entity matches `D`, or `None` otherwise. Missing optional components do not exclude an entity from the query.
 - Tuples combine multiple query items, for example `(Entity, &Position)` or `(&Position, &mut Velocity)`.
 
 A query only matches entities that contain all requested component types and satisfy its filter.
