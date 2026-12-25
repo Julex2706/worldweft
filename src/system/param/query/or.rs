@@ -14,6 +14,7 @@
 use super::QueryData;
 use super::data::{Mutability, Mutable, QueryDataMut};
 use super::filter::QueryFilter;
+use crate::system::access::QueryCondition;
 use crate::world::World;
 use std::any::TypeId;
 use std::rc::Rc;
@@ -242,6 +243,10 @@ impl<L: QueryData, R: QueryData> QueryData for Or<L, R> {
         R::access(out);
     }
 
+    fn condition() -> QueryCondition {
+        QueryCondition::Or(vec![L::condition(), R::condition()])
+    }
+
     fn state(world: &World) -> Self::State<'_> {
         (L::state(world), R::state(world))
     }
@@ -299,9 +304,8 @@ where
 impl<L: QueryFilter, R: QueryFilter> QueryFilter for Or<L, R> {
     type State<'w> = (L::State<'w>, R::State<'w>);
 
-    fn access(with: &mut Vec<TypeId>, without: &mut Vec<TypeId>) {
-        L::access(with, without);
-        R::access(with, without);
+    fn condition() -> QueryCondition {
+        QueryCondition::Or(vec![L::condition(), R::condition()])
     }
 
     fn state(world: &World) -> Self::State<'_> {

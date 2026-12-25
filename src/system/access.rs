@@ -2,6 +2,65 @@ use crate::resource::Resource;
 use crate::system::param::query::data::QueryData;
 use crate::system::param::query::filter::QueryFilter;
 use std::any::{TypeId, type_name};
+use std::collections::HashSet;
+
+#[derive(Clone)]
+pub enum QueryCondition {
+    True,
+    Has(TypeId),
+    Lacks(TypeId),
+    And(Vec<Self>),
+    Or(Vec<Self>),
+}
+
+impl QueryCondition {
+    fn is_disjoint(&self, other: &Self) -> bool {
+        let conditions = [self, other];
+        !Self::has_satisfying_clause(&conditions, ConditionClause::default())
+    }
+
+    fn has_satisfying_clause(conditions: &[&Self], mut clause: ConditionClause) -> bool {
+        let Some((condition, remaining)) = conditions.split_first() else {
+            return true;
+        };
+
+        match condition {
+            Self::True => Self::has_satisfying_clause(remaining, clause),
+            Self::Has(id) => {
+                if clause.without.contains(id) {
+                    return false;
+                }
+                clause.with.insert(*id);
+                Self::has_satisfying_clause(remaining, clause)
+            }
+            Self::Lacks(id) => {
+                if clause.with.contains(id) {
+                    return false;
+                }
+                clause.without.insert(*id);
+                Self::has_satisfying_clause(remaining, clause)
+            }
+            Self::And(children) => {
+                let mut expanded = Vec::with_capacity(children.len() + remaining.len());
+                expanded.extend(children);
+                expanded.extend_from_slice(remaining);
+                Self::has_satisfying_clause(&expanded, clause)
+            }
+            Self::Or(children) => children.iter().any(|child| {
+                let mut expanded = Vec::with_capacity(1 + remaining.len());
+                expanded.push(child);
+                expanded.extend_from_slice(remaining);
+                Self::has_satisfying_clause(&expanded, clause.clone())
+            }),
+        }
+    }
+}
+
+#[derive(Clone, Default)]
+struct ConditionClause {
+    with: HashSet<TypeId>,
+    without: HashSet<TypeId>,
+}
 
 #[derive(Default)]
 pub(super) struct SystemAccess {
@@ -33,8 +92,7 @@ pub(super) struct ParamAccess {
     name: &'static str,
     reads: Vec<TypeId>,
     writes: Vec<TypeId>,
-    with: Vec<TypeId>,
-    without: Vec<TypeId>,
+    condition: QueryCondition,
     res_reads: Vec<TypeId>,
     res_writes: Vec<TypeId>,
 }
@@ -47,8 +105,7 @@ impl ParamAccess {
             name,
             reads: Vec::new(),
             writes: Vec::new(),
-            with: Vec::new(),
-            without: Vec::new(),
+            condition: QueryCondition::True,
             res_reads: Vec::new(),
             res_writes: Vec::new(),
         }
@@ -82,9 +139,8 @@ impl ParamAccess {
         }
 
         let mut access = Self::empty(type_name::<(D, F)>());
-        F::access(&mut access.with, &mut access.without);
+        access.condition = QueryCondition::And(vec![D::condition(), F::condition()]);
         for (id, is_write) in data {
-            access.with.push(id);
             if is_write {
                 access.writes.push(id);
             } else {
@@ -106,17 +162,12 @@ impl ParamAccess {
             return true;
         }
 
-        if self.disjoint(other) {
+        if self.condition.is_disjoint(&other.condition) {
             return false;
         }
         self.writes
             .iter()
             .any(|t| other.reads.contains(t) || other.writes.contains(t))
             || other.writes.iter().any(|t| self.reads.contains(t))
-    }
-
-    fn disjoint(&self, other: &Self) -> bool {
-        self.with.iter().any(|t| other.without.contains(t))
-            || other.with.iter().any(|t| self.without.contains(t))
     }
 }

@@ -1,6 +1,7 @@
 use crate::component::Component;
 use crate::component::storage::ComponentStorage;
 use crate::helpers::for_each;
+use crate::system::access::QueryCondition;
 use crate::system::param::query::data::storage_slots;
 use crate::system::param::query::shorter;
 use crate::world::World;
@@ -10,7 +11,7 @@ use std::marker::PhantomData;
 pub trait QueryFilter {
     type State<'w>: Copy;
 
-    fn access(with: &mut Vec<TypeId>, without: &mut Vec<TypeId>);
+    fn condition() -> QueryCondition;
 
     fn state(world: &World) -> Self::State<'_>;
 
@@ -22,7 +23,9 @@ pub trait QueryFilter {
 impl QueryFilter for () {
     type State<'w> = ();
 
-    fn access(_: &mut Vec<TypeId>, _: &mut Vec<TypeId>) {}
+    fn condition() -> QueryCondition {
+        QueryCondition::True
+    }
 
     fn state(_: &World) -> Self::State<'_> {}
 
@@ -47,8 +50,8 @@ pub struct With<T: Component>(PhantomData<T>);
 impl<T: Component> QueryFilter for With<T> {
     type State<'w> = Option<&'w ComponentStorage<T>>;
 
-    fn access(with: &mut Vec<TypeId>, _: &mut Vec<TypeId>) {
-        with.push(TypeId::of::<T>())
+    fn condition() -> QueryCondition {
+        QueryCondition::Has(TypeId::of::<T>())
     }
 
     fn state(world: &World) -> Self::State<'_> {
@@ -77,8 +80,8 @@ pub struct Without<T: Component>(PhantomData<T>);
 impl<T: Component> QueryFilter for Without<T> {
     type State<'w> = Option<&'w ComponentStorage<T>>;
 
-    fn access(_: &mut Vec<TypeId>, without: &mut Vec<TypeId>) {
-        without.push(TypeId::of::<T>())
+    fn condition() -> QueryCondition {
+        QueryCondition::Lacks(TypeId::of::<T>())
     }
 
     fn state(world: &World) -> Self::State<'_> {
@@ -99,10 +102,8 @@ macro_rules! impl_query_filter_tuple {
         impl<$($T: QueryFilter),+> QueryFilter for ($($T,)+) {
             type State<'w> = ($($T::State<'w>,)+);
 
-            fn access(with: &mut Vec<TypeId>, without: &mut Vec<TypeId>) {
-                $(
-                    $T::access(with, without);
-                )+
+            fn condition() -> QueryCondition {
+                QueryCondition::And(vec![$($T::condition(),)+])
             }
 
             fn state(world: &World) -> Self::State<'_> {

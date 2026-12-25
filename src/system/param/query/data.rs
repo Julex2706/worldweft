@@ -4,6 +4,7 @@ use crate::component::storage::ComponentStorage;
 use crate::entity::EntityData;
 use crate::helpers::for_each;
 use crate::prelude::Entity;
+use crate::system::access::QueryCondition;
 use crate::system::param::query::shorter;
 use crate::world::World;
 use std::any::TypeId;
@@ -18,6 +19,8 @@ pub trait QueryData {
     type State<'w>: Copy;
 
     fn access(out: &mut Vec<(TypeId, bool)>);
+
+    fn condition() -> QueryCondition;
 
     fn state(world: &World) -> Self::State<'_>;
 
@@ -72,6 +75,10 @@ impl QueryData for Entity {
 
     fn access(_: &mut Vec<(TypeId, bool)>) {}
 
+    fn condition() -> QueryCondition {
+        QueryCondition::True
+    }
+
     fn state(world: &World) -> Self::State<'_> {
         world.entity_slots()
     }
@@ -110,6 +117,10 @@ impl<T: Component> QueryData for &T {
         out.push((TypeId::of::<T>(), false));
     }
 
+    fn condition() -> QueryCondition {
+        QueryCondition::Has(TypeId::of::<T>())
+    }
+
     fn state(world: &World) -> Self::State<'_> {
         world.storage()
     }
@@ -146,6 +157,10 @@ impl<T: Component> QueryData for &mut T {
 
     fn access(out: &mut Vec<(TypeId, bool)>) {
         out.push((TypeId::of::<T>(), true));
+    }
+
+    fn condition() -> QueryCondition {
+        QueryCondition::Has(TypeId::of::<T>())
     }
 
     fn state(world: &World) -> Self::State<'_> {
@@ -192,6 +207,10 @@ impl<D: QueryData> QueryData for Option<D> {
 
     fn access(out: &mut Vec<(TypeId, bool)>) {
         D::access(out)
+    }
+
+    fn condition() -> QueryCondition {
+        QueryCondition::True
     }
 
     fn state(world: &World) -> Self::State<'_> {
@@ -267,6 +286,10 @@ macro_rules! impl_query_data_tuple {
                 $(
                     $T::access(out);
                 )+
+            }
+
+            fn condition() -> QueryCondition {
+                QueryCondition::And(vec![$($T::condition(),)+])
             }
 
             fn state(world: &World) -> Self::State<'_> {
