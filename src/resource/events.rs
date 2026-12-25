@@ -116,7 +116,7 @@ impl Events {
     /// Pending events are not considered readable until the next queue
     /// advancement.
     pub fn has<T: Event>(&self) -> bool {
-        self.read::<T>().count() != 0
+        self.read::<T>().next().is_some()
     }
 
     pub(crate) fn advance(&mut self) {

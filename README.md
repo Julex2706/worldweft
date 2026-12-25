@@ -28,7 +28,7 @@ The crate provides generational entities, typed components and resources, system
 - **Generational entity identifiers** prevent stale entity handles from referring to a later entity that reuses the same storage slot.
 - **Typed components and resources** let you define game data using ordinary Rust types.
 - **System parameters** provide typed access to resources and entity data without manually passing the world to every system.
-- **Filtered queries** support component reads, writes, entity identifiers, and `With` / `Without` filters.
+- **Filtered queries** support component reads, writes, entity identifiers, and `With` / `Without` filters, as well as `Or` for combining query data and filters.
 - **Access conflict checking** detects incompatible parameters within a system when that system is registered.
 - **Deferred commands** let systems request structural world changes without applying them while systems are executing.
 - **Parent-child hierarchies** keep `ChildOf` and `Children` relationships synchronized when changed through world operations.
@@ -308,7 +308,9 @@ The query data determines what each match yields:
 - `&T` reads a component.
 - `&mut T` reads and mutates a component.
 - `Entity` yields the entity identifier.
+- `Option<D>` optionally fetches query data. It yields `Some` when the entity matches `D`, or `None` otherwise. Missing optional components do not exclude an entity from the query.
 - Tuples combine multiple query items, for example `(Entity, &Position)` or `(&Position, &mut Velocity)`.
+- `Or<L, R>` matches entities that satisfy either `L` or `R`. It yields `Or::Left` when both match, giving the left query data precedence; otherwise, it yields `Or::Right`.
 
 A query only matches entities that contain all requested component types and satisfy its filter.
 
@@ -317,6 +319,7 @@ A query only matches entities that contain all requested component types and sat
 - `With<T>` matches entities that have component `T`.
 - `Without<T>` matches entities that do not have component `T`.
 - `()` matches without additional filtering.
+- `Or<L, R>` can combine two filters. It matches entities that satisfy either filter. Unlike tuples, which require every filter to match, `Or` requires only one.
 
 Filters do not add their component types to the returned query data. Filters can be combined in tuples; every filter in the tuple must match.
 
@@ -729,6 +732,7 @@ The world is created by `App`; its constructor is not part of the public API.
 - `param::Res<T>` and `param::ResMut<T>`: shared and mutable resource parameters.
 - `param::Query<D, F = ()>`: entity query parameter and its query methods.
 - `param::With<T>` and `param::Without<T>`: component-presence filters.
+- `param::Or<L, R>`: two-variant enum used to combine query data or filters; also provides conversions to and from `Result` and `Option`.
 - `param::Single<D, F = ()>`: exactly-one-match query parameter; provides `into_inner`.
 - `param::Commands`: deferred structural operations.
 - `param::EntityCommands`: operations targeting one entity.

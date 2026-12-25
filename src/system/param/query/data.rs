@@ -4,6 +4,7 @@ use crate::component::storage::ComponentStorage;
 use crate::entity::EntityData;
 use crate::helpers::for_each;
 use crate::prelude::Entity;
+use crate::system::access::QueryCondition;
 use crate::system::param::query::shorter;
 use crate::world::World;
 use std::any::TypeId;
@@ -18,6 +19,8 @@ pub trait QueryData {
     type State<'w>: Copy;
 
     fn access(out: &mut Vec<(TypeId, bool)>);
+
+    fn condition() -> QueryCondition;
 
     fn state(world: &World) -> Self::State<'_>;
 
@@ -72,6 +75,10 @@ impl QueryData for Entity {
 
     fn access(_: &mut Vec<(TypeId, bool)>) {}
 
+    fn condition() -> QueryCondition {
+        QueryCondition::True
+    }
+
     fn state(world: &World) -> Self::State<'_> {
         world.entity_slots()
     }
@@ -108,6 +115,10 @@ impl<T: Component> QueryData for &T {
 
     fn access(out: &mut Vec<(TypeId, bool)>) {
         out.push((TypeId::of::<T>(), false));
+    }
+
+    fn condition() -> QueryCondition {
+        QueryCondition::Has(TypeId::of::<T>())
     }
 
     fn state(world: &World) -> Self::State<'_> {
@@ -148,6 +159,10 @@ impl<T: Component> QueryData for &mut T {
         out.push((TypeId::of::<T>(), true));
     }
 
+    fn condition() -> QueryCondition {
+        QueryCondition::Has(TypeId::of::<T>())
+    }
+
     fn state(world: &World) -> Self::State<'_> {
         world.storage()
     }
@@ -181,6 +196,72 @@ impl<T: Component> QueryDataMut for &mut T {
     }
 }
 
+// --- Option ---
+
+impl<D: QueryData> QueryData for Option<D> {
+    type Item<'w> = Option<D::Item<'w>>;
+    type Part<'w> = Option<D::Part<'w>>;
+    type Owned = Option<D::Owned>;
+    type Mutability = D::Mutability;
+    type State<'w> = D::State<'w>;
+
+    fn access(out: &mut Vec<(TypeId, bool)>) {
+        D::access(out)
+    }
+
+    fn condition() -> QueryCondition {
+        QueryCondition::True
+    }
+
+    fn state(world: &World) -> Self::State<'_> {
+        D::state(world)
+    }
+
+    fn driver(_: Self::State<'_>) -> Option<&[usize]> {
+        None
+    }
+
+    fn matches(_: Self::State<'_>, _: usize) -> bool {
+        true
+    }
+
+    fn fetch(state: Self::State<'_>, slot: usize) -> Self::Item<'_> {
+        if D::matches(state, slot) {
+            Some(D::fetch(state, slot))
+        } else {
+            None
+        }
+    }
+
+    fn fetch_part(state: Self::State<'_>, slot: usize) -> Self::Part<'_> {
+        if D::matches(state, slot) {
+            Some(D::fetch_part(state, slot))
+        } else {
+            None
+        }
+    }
+
+    fn fetch_owned(world: &Rc<World>, slot: usize) -> Self::Owned {
+        if D::matches(D::state(world), slot) {
+            Some(D::fetch_owned(world, slot))
+        } else {
+            None
+        }
+    }
+}
+
+impl<D: QueryDataMut> QueryDataMut for Option<D> {
+    type ItemMut<'w> = Option<D::ItemMut<'w>>;
+
+    fn fetch_mut(state: Self::State<'_>, slot: usize) -> Self::ItemMut<'_> {
+        if D::matches(state, slot) {
+            Some(D::fetch_mut(state, slot))
+        } else {
+            None
+        }
+    }
+}
+
 // --- Tuples ---
 
 macro_rules! combined_mutability {
@@ -205,6 +286,10 @@ macro_rules! impl_query_data_tuple {
                 $(
                     $T::access(out);
                 )+
+            }
+
+            fn condition() -> QueryCondition {
+                QueryCondition::And(vec![$($T::condition(),)+])
             }
 
             fn state(world: &World) -> Self::State<'_> {

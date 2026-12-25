@@ -1,0 +1,322 @@
+//! Query data that matches either of two query data types.
+//!
+//! [`Or`] contains either a [`Left`] value or a [`Right`] value.
+//! It provides methods for inspecting, extracting, transforming,
+//! and converting between its variants.
+//!
+//! As query data, [`Or`] matches a slot if either query data type
+//! matches it. If both match, the left variant takes precedence.
+//!
+//! As a query filter, [`Or`] matches a slot if either filter matches it.
+//!
+//! It can also be converted to and from [`Result`] and [`Option`].
+
+use super::QueryData;
+use super::data::{Mutability, Mutable, QueryDataMut};
+use super::filter::QueryFilter;
+use crate::system::access::QueryCondition;
+use crate::world::World;
+use std::any::TypeId;
+use std::rc::Rc;
+
+/// A value that contains either an `L` or an `R`.
+///
+/// `Or` is similar to [`Result`], but uses [`Left`] and [`Right`]
+/// to represent its two possible variants.
+pub enum Or<L, R> {
+    /// Contains a value of type `L`.
+    Left(L),
+    /// Contains a value of type `R`.
+    Right(R),
+}
+pub use Or::*;
+
+impl<L, R> Or<L, R> {
+    /// Returns `true` if this value is [`Left`].
+    pub fn is_left(&self) -> bool {
+        matches!(self, Left(_))
+    }
+
+    /// Returns `true` if this value is [`Right`].
+    pub fn is_right(&self) -> bool {
+        matches!(self, Right(_))
+    }
+
+    /// Returns a reference to the contained left value, or [`None`] if this
+    /// value is [`Right`].
+    pub fn left(&self) -> Option<&L> {
+        match self {
+            Left(l) => Some(l),
+            Right(_) => None,
+        }
+    }
+
+    /// Returns a reference to the contained right value, or [`None`] if this
+    /// value is [`Left`].
+    pub fn right(&self) -> Option<&R> {
+        match self {
+            Left(_) => None,
+            Right(r) => Some(r),
+        }
+    }
+
+    /// Returns the contained left value, or [`None`] if this value is
+    /// [`Right`].
+    pub fn into_left(self) -> Option<L> {
+        match self {
+            Left(l) => Some(l),
+            Right(_) => None,
+        }
+    }
+
+    /// Returns the contained right value, or [`None`] if this value is
+    /// [`Left`].
+    pub fn into_right(self) -> Option<R> {
+        match self {
+            Left(_) => None,
+            Right(r) => Some(r),
+        }
+    }
+
+    /// Returns the contained left value.
+    ///
+    /// # Panics
+    ///
+    /// Panics if this value is [`Right`].
+    pub fn unwrap_left(self) -> L {
+        match self {
+            Left(l) => l,
+            Right(_) => panic!("called unwrap_left on a Right"),
+        }
+    }
+
+    /// Returns the contained right value.
+    ///
+    /// # Panics
+    ///
+    /// Panics if this value is [`Left`].
+    pub fn unwrap_right(self) -> R {
+        match self {
+            Left(_) => panic!("called unwrap_right on a Left"),
+            Right(r) => r,
+        }
+    }
+
+    /// Maps the contained left value using the provided function.
+    ///
+    /// If this value is [`Right`], it is returned unchanged.
+    pub fn map_left<M>(self, f: impl FnOnce(L) -> M) -> Or<M, R> {
+        match self {
+            Left(l) => Left(f(l)),
+            Right(r) => Right(r),
+        }
+    }
+
+    /// Maps the contained right value using the provided function.
+    ///
+    /// If this value is [`Left`], it is returned unchanged.
+    pub fn map_right<M>(self, f: impl FnOnce(R) -> M) -> Or<L, M> {
+        match self {
+            Left(l) => Left(l),
+            Right(r) => Right(f(r)),
+        }
+    }
+
+    /// Maps the contained value using the corresponding function.
+    ///
+    /// The left function is called for [`Left`], and the right
+    /// function is called for [`Right`].
+    pub fn map<M, N>(self, l: impl FnOnce(L) -> M, r: impl FnOnce(R) -> N) -> Or<M, N> {
+        self.map_left(l).map_right(r)
+    }
+
+    /// Maps the contained left value, or returns the provided default if
+    /// this value is [`Right`].
+    pub fn left_map_or<T>(self, default: T, f: impl FnOnce(L) -> T) -> T {
+        match self {
+            Left(l) => f(l),
+            Right(_) => default,
+        }
+    }
+
+    /// Maps the contained right value, or returns the provided default if
+    /// this value is [`Left`].
+    pub fn right_map_or<T>(self, default: T, f: impl FnOnce(R) -> T) -> T {
+        match self {
+            Left(_) => default,
+            Right(r) => f(r),
+        }
+    }
+
+    /// Maps the contained left value, or computes a default if this value
+    /// is [`Right`].
+    ///
+    /// The default function is evaluated only when needed.
+    pub fn left_map_or_else<T>(self, default: impl FnOnce() -> T, f: impl FnOnce(L) -> T) -> T {
+        match self {
+            Left(l) => f(l),
+            Right(_) => default(),
+        }
+    }
+
+    /// Maps the contained right value, or computes a default if this value
+    /// is [`Left`].
+    ///
+    /// The default function is evaluated only when needed.
+    pub fn right_map_or_else<T>(self, default: impl FnOnce() -> T, f: impl FnOnce(R) -> T) -> T {
+        match self {
+            Left(_) => default(),
+            Right(r) => f(r),
+        }
+    }
+
+    /// Swaps the left and right variants.
+    ///
+    /// A [`Left`] value becomes [`Right`], and a
+    /// [`Right`] value becomes [`Left`].
+    pub fn flip(self) -> Or<R, L> {
+        match self {
+            Left(l) => Right(l),
+            Right(r) => Left(r),
+        }
+    }
+}
+
+/// Converts an [`Or`] into a [`Result`].
+///
+/// [`Left`] becomes [`Ok`], and [`Right`] becomes
+/// [`Err`].
+impl<L, R> From<Or<L, R>> for Result<L, R> {
+    fn from(value: Or<L, R>) -> Self {
+        match value {
+            Left(l) => Ok(l),
+            Right(r) => Err(r),
+        }
+    }
+}
+
+/// Converts an [`Or`] into an [`Option`].
+///
+/// [`Left`] becomes [`Some`], while [`Right`] becomes
+/// [`None`]. The right value is discarded.
+impl<L, R> From<Or<L, R>> for Option<L> {
+    fn from(value: Or<L, R>) -> Self {
+        value.into_left()
+    }
+}
+
+/// Converts a [`Result`] into an [`Or`].
+///
+/// [`Ok`] becomes [`Left`], and [`Err`] becomes
+/// [`Right`].
+impl<L, R> From<Result<L, R>> for Or<L, R> {
+    fn from(value: Result<L, R>) -> Self {
+        match value {
+            Ok(l) => Left(l),
+            Err(r) => Right(r),
+        }
+    }
+}
+
+/// Converts an [`Option`] into an [`Or`].
+///
+/// [`Some`] becomes [`Left`], while [`None`] becomes
+/// [`Right`] containing [`Default::default()`].
+impl<L, R: Default> From<Option<L>> for Or<L, R> {
+    fn from(value: Option<L>) -> Self {
+        match value {
+            Some(l) => Left(l),
+            None => Right(R::default()),
+        }
+    }
+}
+
+impl<L: QueryData, R: QueryData> QueryData for Or<L, R> {
+    type Item<'w> = Or<L::Item<'w>, R::Item<'w>>;
+    type Part<'w> = Or<L::Part<'w>, R::Part<'w>>;
+    type Owned = Or<L::Owned, R::Owned>;
+    type Mutability = <L::Mutability as Mutability>::Or<R::Mutability>;
+    type State<'w> = (L::State<'w>, R::State<'w>);
+
+    fn access(out: &mut Vec<(TypeId, bool)>) {
+        L::access(out);
+        R::access(out);
+    }
+
+    fn condition() -> QueryCondition {
+        QueryCondition::Or(vec![L::condition(), R::condition()])
+    }
+
+    fn state(world: &World) -> Self::State<'_> {
+        (L::state(world), R::state(world))
+    }
+
+    fn driver(_: Self::State<'_>) -> Option<&[usize]> {
+        None
+    }
+
+    fn matches(state: Self::State<'_>, slot: usize) -> bool {
+        L::matches(state.0, slot) || R::matches(state.1, slot)
+    }
+
+    fn fetch(state: Self::State<'_>, slot: usize) -> Self::Item<'_> {
+        if L::matches(state.0, slot) {
+            Left(L::fetch(state.0, slot))
+        } else {
+            Right(R::fetch(state.1, slot))
+        }
+    }
+
+    fn fetch_part(state: Self::State<'_>, slot: usize) -> Self::Part<'_> {
+        if L::matches(state.0, slot) {
+            Left(L::fetch_part(state.0, slot))
+        } else {
+            Right(R::fetch_part(state.1, slot))
+        }
+    }
+
+    fn fetch_owned(world: &Rc<World>, slot: usize) -> Self::Owned {
+        let state = (L::state(world), R::state(world));
+
+        if L::matches(state.0, slot) {
+            Left(L::fetch_owned(world, slot))
+        } else {
+            Right(R::fetch_owned(world, slot))
+        }
+    }
+}
+
+impl<L: QueryData, R: QueryData> QueryDataMut for Or<L, R>
+where
+    Or<L, R>: for<'w> QueryData<State<'w> = (L::State<'w>, R::State<'w>), Mutability = Mutable>,
+{
+    type ItemMut<'w> = Or<L::Part<'w>, R::Part<'w>>;
+
+    fn fetch_mut(state: Self::State<'_>, slot: usize) -> Self::ItemMut<'_> {
+        if L::matches(state.0, slot) {
+            Left(L::fetch_part(state.0, slot))
+        } else {
+            Right(R::fetch_part(state.1, slot))
+        }
+    }
+}
+
+impl<L: QueryFilter, R: QueryFilter> QueryFilter for Or<L, R> {
+    type State<'w> = (L::State<'w>, R::State<'w>);
+
+    fn condition() -> QueryCondition {
+        QueryCondition::Or(vec![L::condition(), R::condition()])
+    }
+
+    fn state(world: &World) -> Self::State<'_> {
+        (L::state(world), R::state(world))
+    }
+
+    fn driver(_: Self::State<'_>) -> Option<&[usize]> {
+        None
+    }
+
+    fn matches(state: Self::State<'_>, slot: usize) -> bool {
+        L::matches(state.0, slot) || R::matches(state.1, slot)
+    }
+}

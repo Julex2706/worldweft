@@ -11,11 +11,12 @@
 //! - Resource and event handling through [`Resource`], [`Events`],
 //!   [`Event`], [`Exit`], [`Input`], and [`Time`].
 //! - System parameters for accessing resources, querying entities,
-//!   modifying entities, and spawning children.
+//!   combining query data and filters, modifying entities, and spawning
+//!   children.
 //! - Macros for implementing the [`Component`], [`Resource`], and
 //!   [`Event`] traits.
 //!
-//! # Example
+//! **# Example**
 //!
 //! ```
 //! use worldweft::prelude::*;
@@ -41,6 +42,7 @@ pub use crate::resource::time::Time;
 // Systems and their parameters.
 pub use crate::system::param::commands::{ChildBuilder, Commands, EntityCommands};
 pub use crate::system::param::query::Query;
+pub use crate::system::param::query::or::{Left, Or, Right};
 pub use crate::system::param::query::{With, Without};
 pub use crate::system::param::res::{Res, ResMut};
 pub use crate::system::param::single::Single;
