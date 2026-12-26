@@ -81,18 +81,18 @@ For an interactive application, replace `run_frames` with `run` and arrange for 
 
 ## Core concepts
 
-| Concept | Purpose |
-| --- | --- |
-| `App` | Owns the world, registers startup functions and systems, and drives frames. |
-| `World` | Stores entities, components, and resources. |
-| `Entity` | A lightweight, generational identifier for an entity. |
-| `Component` | Data attached to individual entities. |
-| `Resource` | Application-wide data stored once per type. |
-| `Systems` | Functions or closures that operate on the world through typed parameters. |
-| `Query` | Retrieves or iterates over entities matching component requirements. |
-| `Commands` | Queues structural changes for the end of the frame. |
-| `Events` | Stores typed events that systems can read across frame boundaries. |
-| `Plugin` | Encapsulates reusable application configuration. |
+| Concept     | Purpose                                                                     |
+|-------------|-----------------------------------------------------------------------------|
+| `App`       | Owns the world, registers startup functions and systems, and drives frames. |
+| `World`     | Stores entities, components, and resources.                                 |
+| `Entity`    | A lightweight, generational identifier for an entity.                       |
+| `Component` | Data attached to individual entities.                                       |
+| `Resource`  | Application-wide data stored once per type.                                 |
+| `Systems`   | Functions or closures that operate on the world through typed parameters.   |
+| `Query`     | Retrieves or iterates over entities matching component requirements.        |
+| `Commands`  | Queues structural changes for the end of the frame.                         |
+| `Events`    | Stores typed events that systems can read across frame boundaries.          |
+| `Plugin`    | Encapsulates reusable application configuration.                            |
 
 Components describe individual entities. Resources describe state shared by the application. Systems contain the logic that operates on both.
 
@@ -120,7 +120,7 @@ Every call to `App::update` performs these steps in order:
 This order has a few important consequences:
 
 - Startup functions run before the first frame's systems, and are not run again.
-- Structural changes queued through `Commands` are not visible to queries until the systems have finished and the command queue is applied.
+- World changes queued through `Commands`, including resource insertions and removals, are applied after all systems have finished executing.
 - Events sent by a system become readable during the following frame.
 - Every system in that following frame can read the same events. Reading does not consume them.
 
@@ -197,12 +197,12 @@ fn setup(world: &mut World) {
 
 The world also provides direct component operations:
 
-| Method | Behavior |
-| --- | --- |
-| `get_component::<T>(entity)` | Returns an optional immutable borrow of the component. |
-| `get_component_mut::<T>(entity)` | Returns an optional mutable reference to the component. |
-| `insert_component(entity, value)` | Inserts or replaces a component. |
-| `remove_component::<T>(entity)` | Removes a component and reports whether one was present. |
+| Method                            | Behavior                                                 |
+|-----------------------------------|----------------------------------------------------------|
+| `get_component::<T>(entity)`      | Returns an optional immutable borrow of the component.   |
+| `get_component_mut::<T>(entity)`  | Returns an optional mutable reference to the component.  |
+| `insert_component(entity, value)` | Inserts or replaces a component.                         |
+| `remove_component::<T>(entity)`   | Removes a component and reports whether one was present. |
 
 Component lookups return `None` when the entity is not alive or does not contain the requested component. `insert_component` and `remove_component` require a live entity; invalid entity use can panic.
 
@@ -227,13 +227,13 @@ The `Resource` trait is a marker trait. It does not require a particular structu
 
 The world provides resource operations parallel to component operations:
 
-| Method | Behavior |
-| --- | --- |
-| `has_resource::<T>()` | Checks whether the resource exists. |
-| `get_resource::<T>()` | Returns an optional immutable borrow. |
-| `get_resource_mut::<T>()` | Returns an optional mutable reference. |
-| `insert_resource(value)` | Inserts or replaces the resource. |
-| `remove_resource::<T>()` | Removes and returns the resource, if present. |
+| Method                    | Behavior                                      |
+|---------------------------|-----------------------------------------------|
+| `has_resource::<T>()`     | Checks whether the resource exists.           |
+| `get_resource::<T>()`     | Returns an optional immutable borrow.         |
+| `get_resource_mut::<T>()` | Returns an optional mutable reference.        |
+| `insert_resource(value)`  | Inserts or replaces the resource.             |
+| `remove_resource::<T>()`  | Removes and returns the resource, if present. |
 
 Systems normally access resources through `Res` and `ResMut`. See [System parameters](#systems-and-system-parameters).
 
@@ -285,15 +285,15 @@ A resource requested through `Res<T>` or `ResMut<T>` must exist when the system 
 
 ### System parameter overview
 
-| Parameter | Purpose |
-| --- | --- |
-| `Res<T>` | Shared access to a resource. |
-| `ResMut<T>` | Mutable access to a resource. |
-| `Option<Res<T>>` | Optional shared access to a resource. |
-| `Option<ResMut<T>>` | Optional mutable access to a resource. |
-| `Query<D, F>` | Access to zero or more matching entities. |
-| `Single<D, F>` | Access to exactly one matching entity. |
-| `Commands` | Queue entity and world modifications for the end of the frame. |
+| Parameter           | Purpose                                                        |
+|---------------------|----------------------------------------------------------------|
+| `Res<T>`            | Shared access to a resource.                                   |
+| `ResMut<T>`         | Mutable access to a resource.                                  |
+| `Option<Res<T>>`    | Optional shared access to a resource.                          |
+| `Option<ResMut<T>>` | Optional mutable access to a resource.                         |
+| `Query<D, F>`       | Access to zero or more matching entities.                      |
+| `Single<D, F>`      | Access to exactly one matching entity.                         |
+| `Commands`          | Queue entity and world modifications for the end of the frame. |
 
 `D` describes the data fetched from an entity. Common forms include `&T`, `&mut T`, `Entity`, and tuples combining these items. `F` is an optional filter and defaults to `()` (no additional filter).
 
@@ -359,16 +359,16 @@ fn movable_enemies(
 
 ### Query methods
 
-| Method | Behavior |
-| --- | --- |
-| `get(entity)` | Returns query data if the entity is alive and matches. |
+| Method               | Behavior                                                                                                                                 |
+|----------------------|------------------------------------------------------------------------------------------------------------------------------------------|
+| `get(entity)`        | Returns query data if the entity is alive and matches.                                                                                   |
 | `get_many(entities)` | Returns data for each matching input entity, preserving input order and repeated identifiers. Non-matching or dead entities are omitted. |
-| `has(entity)` | Checks whether the entity matches. |
-| `iter()` | Iterates over all matching entities. |
-| `count()` | Counts matching entities. |
-| `is_empty()` | Checks whether there are no matches. |
-| `get_mut(entity)` | Returns mutable query data when the query data supports mutable access. |
-| `iter_mut()` | Iterates over mutable query data when supported. |
+| `has(entity)`        | Checks whether the entity matches.                                                                                                       |
+| `iter()`             | Iterates over all matching entities.                                                                                                     |
+| `count()`            | Counts matching entities.                                                                                                                |
+| `is_empty()`         | Checks whether there are no matches.                                                                                                     |
+| `get_mut(entity)`    | Returns mutable query data when the query data supports mutable access.                                                                  |
+| `iter_mut()`         | Iterates over mutable query data when supported.                                                                                         |
 
 Do not rely on query iteration order. A query may use whichever available component storage is most efficient for finding candidates.
 
@@ -428,6 +428,9 @@ fn fire(mut commands: Commands, players: Query<&Position, With<Player>>) {
 
 - `Commands::spawn` reserves an entity identifier immediately and queues its materialization. The returned handle can be used to queue further operations on that entity.
 - `Commands::entity(entity)` returns a handle for queuing operations on an existing or reserved entity. The entity is not validated when the handle is created.
+- `Commands::insert_resource(value)` queues insertion of a resource, replacing any existing resource of the same type.
+- `Commands::remove_resource::<T>()` queues removal of a resource. If the resource is not present, nothing is changed.
+- Primitive resources cannot be inserted or removed through `Commands`; such operations are ignored.
 - Deferred operations on an entity that is no longer alive when they are applied are skipped.
 
 A deferred entity identifier is available immediately, but the entity is not visible to queries until the queued spawn operation is applied at the end of the frame.
@@ -561,19 +564,19 @@ fn movement(input: Res<Input>) {
 
 The input API includes:
 
-| Method | Meaning |
-| --- | --- |
-| `pressed(key)` | The key is currently down. |
-| `just_pressed(key)` | The key changed from up to down during this frame. |
-| `just_released(key)` | The key changed from down to up during this frame. |
-| `any_pressed()` | At least one key is down. |
-| `any_just_pressed()` | At least one key was pressed this frame. |
-| `any_just_released()` | At least one key was released this frame. |
-| `get_pressed()` | Iterates over currently pressed keys. |
-| `get_just_pressed()` | Iterates over keys pressed this frame. |
-| `get_just_released()` | Iterates over keys released this frame. |
-| `typed()` | Returns characters typed during this frame, preserving their original case. |
-| `modifiers()` | Returns the modifiers reported by this frame's key press and repeat events. |
+| Method                | Meaning                                                                     |
+|-----------------------|-----------------------------------------------------------------------------|
+| `pressed(key)`        | The key is currently down.                                                  |
+| `just_pressed(key)`   | The key changed from up to down during this frame.                          |
+| `just_released(key)`  | The key changed from down to up during this frame.                          |
+| `any_pressed()`       | At least one key is down.                                                   |
+| `any_just_pressed()`  | At least one key was pressed this frame.                                    |
+| `any_just_released()` | At least one key was released this frame.                                   |
+| `get_pressed()`       | Iterates over currently pressed keys.                                       |
+| `get_just_pressed()`  | Iterates over keys pressed this frame.                                      |
+| `get_just_released()` | Iterates over keys released this frame.                                     |
+| `typed()`             | Returns characters typed during this frame, preserving their original case. |
+| `modifiers()`         | Returns the modifiers reported by this frame's key press and repeat events. |
 
 Character keys are normalized to lowercase for state queries, so `Key::Char('A')` and `Key::Char('a')` refer to the same tracked key. Use `modifiers()` to inspect Shift and `typed()` when the original character case matters. Characters received with Control or Alt are not included in `typed()`.
 
@@ -750,7 +753,7 @@ The world is created by `App`; its constructor is not part of the public API.
 - `param::With<T>` and `param::Without<T>`: component-presence filters.
 - `param::Or<L, R>`: two-variant enum used to combine query data or filters; also provides conversions to and from `Result` and `Option`.
 - `param::Single<D, F = ()>`: exactly-one-match query parameter; provides `into_inner`.
-- `param::Commands`: deferred structural operations.
+- `param::Commands`: deferred world operations, including entity, component, and resource modifications.
 - `param::EntityCommands`: operations targeting one entity.
 - `param::ChildBuilder`: child entity construction.
 

@@ -15,14 +15,26 @@
 //! Entities spawned through deferred commands are assigned identifiers
 //! immediately, but are not materialized in the world until the queued
 //! commands are applied.
+//!
+//! Resource insertions and removals are deferred in the same way. Primitive
+//! resources cannot be inserted or removed through deferred commands.
 
 use crate::entity::Entity;
-use crate::prelude::Component;
+use crate::prelude::{Component, Events, Exit, Input, Time};
+use crate::resource::Resource;
 use crate::system::access::SystemAccess;
 use crate::system::param::SystemParam;
 use crate::world::World;
+use std::any::TypeId;
 use std::cell::RefCell;
 use std::rc::Rc;
+
+const PRIMITIVE_TYPES: [TypeId; 4] = [
+    TypeId::of::<Time>(),
+    TypeId::of::<Input>(),
+    TypeId::of::<Events>(),
+    TypeId::of::<Exit>(),
+];
 
 /// Provides deferred commands for modifying the world from a system.
 ///
@@ -73,6 +85,48 @@ impl Commands {
             target: Target::Deferred(self.shared.clone()),
             entity,
         }
+    }
+
+    /// Inserts a resource into the world.
+    ///
+    /// If a resource of the same type is already present, it is replaced.
+    ///
+    /// Inserting a primitive resource is ignored.
+    ///
+    /// The operation is deferred until all systems have executed during
+    /// the application update.
+    ///
+    /// Returns `self` to allow chaining further commands.
+    pub fn insert_resource<T: Resource>(&mut self, value: T) -> &mut Self {
+        if PRIMITIVE_TYPES.contains(&TypeId::of::<T>()) {
+            return self;
+        }
+
+        self.shared.borrow_mut().push(move |world| {
+            world.insert_resource(value);
+        });
+        self
+    }
+
+    /// Removes a resource of the specified type from the world.
+    ///
+    /// If the resource is not present, nothing is changed.
+    ///
+    /// Removing a primitive resource is ignored.
+    ///
+    /// The operation is deferred until all systems have executed during
+    /// the application update.
+    ///
+    /// Returns `self` to allow chaining further commands.
+    pub fn remove_resource<T: Resource>(&mut self) -> &mut Self {
+        if PRIMITIVE_TYPES.contains(&TypeId::of::<T>()) {
+            return self;
+        }
+
+        self.shared.borrow_mut().push(move |world| {
+            world.remove_resource::<T>();
+        });
+        self
     }
 }
 
