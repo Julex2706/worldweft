@@ -249,6 +249,8 @@ Conflict checking applies to parameters within the same system. For example, a s
 
 - `Res<T>` provides shared access to a resource.
 - `ResMut<T>` provides exclusive mutable access to a resource.
+- `Option<Res<T>>` provides optional shared access to a resource. It yields `None` if the resource is absent.
+- `Option<ResMut<T>>` provides optional exclusive mutable access to a resource. It yields `None` if the resource is absent.
 
 Both dereference to the underlying resource value:
 
@@ -265,9 +267,21 @@ fn award_point(mut score: ResMut<Score>) {
 fn inspect_score(score: Res<Score>) {
     println!("Score: {}", score.0);
 }
+
+fn optional_score(score: Option<Res<Score>>) {
+  if let Some(score) = score {
+    println!("Score: {}", score.0);
+  }
+}
+
+fn optional_score_mut(mut score: Option<ResMut<Score>>) {
+  if let Some(mut score) = score {
+    score.0 += 1;
+  }
+}
 ```
 
-A requested resource must exist when the system runs. The application creates the built-in resources automatically; custom resources can be inserted through `App::insert_resource` or `World::insert_resource`.
+A resource requested through `Res<T>` or `ResMut<T>` must exist when the system runs; otherwise, the system panics. Optional resource parameters return `None` when the requested resource is absent. The application creates the built-in resources automatically; custom resources can be inserted through `App::insert_resource` or `World::insert_resource`.
 
 ### System parameter overview
 
@@ -275,6 +289,8 @@ A requested resource must exist when the system runs. The application creates th
 | --- | --- |
 | `Res<T>` | Shared access to a resource. |
 | `ResMut<T>` | Mutable access to a resource. |
+| `Option<Res<T>>` | Optional shared access to a resource. |
+| `Option<ResMut<T>>` | Optional mutable access to a resource. |
 | `Query<D, F>` | Access to zero or more matching entities. |
 | `Single<D, F>` | Access to exactly one matching entity. |
 | `Commands` | Queue entity and world modifications for the end of the frame. |
@@ -729,7 +745,7 @@ The world is created by `App`; its constructor is not part of the public API.
 ### `system`
 
 - `IntoSystem<Marker>`: converts a supported function or closure into a runnable system; `into_system` panics if its parameters conflict.
-- `param::Res<T>` and `param::ResMut<T>`: shared and mutable resource parameters.
+- `param::Res<T>` and `param::ResMut<T>`: shared and mutable resource parameters. Both can be wrapped in `Option` to allow access to resources that may be absent.
 - `param::Query<D, F = ()>`: entity query parameter and its query methods.
 - `param::With<T>` and `param::Without<T>`: component-presence filters.
 - `param::Or<L, R>`: two-variant enum used to combine query data or filters; also provides conversions to and from `Result` and `Option`.

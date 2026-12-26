@@ -1,9 +1,10 @@
 //! Resource access parameters for systems.
 //!
 //! Provides [`Res`] and [`ResMut`] for accessing resources through shared
-//! and mutable system parameters.
+//! and mutable system parameters. Both can be wrapped in `Option` to allow
+//! systems to access resources that may not be present in the world.
 //!
-//! Both parameters dereference to the underlying resource, allowing systems
+//! All parameters dereference to the underlying resource, allowing systems
 //! to use resource values directly.
 //!
 //! [`Res`] provides shared access while keeping the resource available in
@@ -12,7 +13,8 @@
 //! access while it is held.
 //!
 //! Requesting a resource that is not present in the world causes the system
-//! to panic when its parameters are retrieved.
+//! to panic when using [`Res`] or [`ResMut`] directly. When wrapped in
+//! `Option`, a missing resource results in `None` instead.
 
 use crate::cell::Slot;
 use crate::resource::Resource;
@@ -55,6 +57,23 @@ impl<T: Resource> SystemParam for Res<T> {
         Res {
             value: resource(world).share(),
             _world: Rc::clone(world),
+        }
+    }
+}
+
+impl<T: Resource> SystemParam for Option<Res<T>> {
+    fn access(access: &mut SystemAccess) {
+        <Res<T>>::access(access);
+    }
+
+    fn get_param(world: &Rc<World>) -> Self {
+        if world.has_resource::<T>() {
+            Some(Res {
+                value: resource(world).share(),
+                _world: Rc::clone(world),
+            })
+        } else {
+            None
         }
     }
 }
@@ -109,6 +128,23 @@ impl<T: Resource> SystemParam for ResMut<T> {
         ResMut {
             value: Some(resource(world).take()),
             world: Rc::clone(world),
+        }
+    }
+}
+
+impl<T: Resource> SystemParam for Option<ResMut<T>> {
+    fn access(access: &mut SystemAccess) {
+        <ResMut<T>>::access(access);
+    }
+
+    fn get_param(world: &Rc<World>) -> Self {
+        if world.has_resource::<T>() {
+            Some(ResMut {
+                value: Some(resource(world).take()),
+                world: Rc::clone(world),
+            })
+        } else {
+            None
         }
     }
 }
