@@ -57,7 +57,9 @@ pub struct World {
 impl World {
     // --- Construction ---
 
-    pub(crate) fn new() -> Self {
+    /// Creates an empty world with the built-in [`Time`], [`Input`], [`Events`],
+    /// and [`Exit`] resources initialized.
+    pub fn new() -> Self {
         let mut world = Self {
             entities: Vec::new(),
             components: HashMap::new(),

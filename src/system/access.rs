@@ -1,17 +1,33 @@
+//! Query access tracking and conflict detection.
+//!
+//! Represents component access requirements as logical conditions and uses
+//! them to determine whether system parameters can safely access the world
+//! concurrently.
+
 use crate::resource::Resource;
 use crate::system::param::query::data::QueryData;
 use crate::system::param::query::filter::QueryFilter;
 use std::any::{TypeId, type_name};
 use std::collections::HashSet;
 
+/// A logical condition describing the component requirements of a query.
+///
+/// Used to determine whether two queries can match the same entity.
 #[derive(Clone)]
 pub enum QueryCondition {
+    /// An unconditional condition that always matches.
     True,
+    /// An impossible condition that never matches.
     False,
+    /// Requires the entity to have the specified component type.
     Has(TypeId),
+    /// Requires the entity not to have the specified component type.
     Lacks(TypeId),
+    /// Negates the contained condition.
     Not(Box<Self>),
+    /// Requires all contained conditions to match.
     And(Vec<Self>),
+    /// Requires at least one contained condition to match.
     Or(Vec<Self>),
 }
 

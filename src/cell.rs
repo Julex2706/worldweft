@@ -1,3 +1,5 @@
+//! Component references that provide shared or exclusive access to stored values.
+
 use crate::component::Component;
 use crate::world::World;
 use std::any::type_name;
@@ -90,6 +92,10 @@ impl<T> Slot<T> {
     }
 }
 
+/// A shared reference to a component.
+///
+/// Keeps the component's world alive while the reference exists and prevents
+/// mutable access to the component for the duration of the borrow.
 pub struct Shared<T: Component> {
     value: Rc<T>,
     _world: Rc<World>,
@@ -117,6 +123,11 @@ impl<T: Component> Deref for Shared<T> {
     }
 }
 
+/// An exclusive reference to a component.
+///
+/// Temporarily takes ownership of the component's value from its storage,
+/// allowing mutable access through [`DerefMut`]. The value is returned to
+/// its storage when the reference is dropped.
 pub struct Exclusive<T: Component> {
     value: Option<Rc<T>>,
     world: Rc<World>,

@@ -44,7 +44,7 @@ pub mod plugin;
 
 pub mod world;
 
-pub(crate) mod cell;
+pub mod cell;
 
 pub mod entity;
 
