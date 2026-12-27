@@ -1,6 +1,7 @@
 //! Query data and filters that match either of two query types.
 //!
-//! [`Or`] combines two query data types or two query filters.
+//! [`Or`] combines two query data types or two query filters, while
+//! [`Xor`] combines two query filters exclusively.
 //!
 //! As query data, [`Or`] contains either a [`Left`] value or a
 //! [`Right`] value. It provides methods for inspecting, extracting,
@@ -9,8 +10,8 @@
 //! As query data, [`Or`] matches a slot if either query data type
 //! matches it. If both match, the left variant takes precedence.
 //!
-//! As a query filter, [`Or`] matches a slot if either filter
-//! matches it.
+//! As query filters, [`Or`] matches a slot if either filter matches it,
+//! while [`Xor`] matches a slot if exactly one filter matches it.
 //!
 //! The query data functionality is gated behind the `or_data`
 //! feature, which is disabled by default. The query filter
@@ -28,7 +29,6 @@ use crate::system::access::QueryCondition;
 use crate::world::World;
 #[cfg(feature = "or_data")]
 use std::any::TypeId;
-#[cfg(not(feature = "or_data"))]
 use std::marker::PhantomData;
 #[cfg(feature = "or_data")]
 use std::rc::Rc;
@@ -351,5 +351,49 @@ impl<L: QueryFilter, R: QueryFilter> QueryFilter for Or<L, R> {
 
     fn matches(state: Self::State<'_>, slot: usize) -> bool {
         L::matches(state.0, slot) || R::matches(state.1, slot)
+    }
+}
+
+/// Combines two query filters, matching entities that satisfy exactly one
+/// of the filters.
+///
+/// An entity does not match if both filters match or neither filter matches.
+///
+/// # Examples
+///
+/// ```
+/// # use worldweft::prelude::*;
+///
+/// // Matches entities with `Position` but without `Velocity`, or vice versa.
+/// type Filter = Xor<With<Position>, With<Velocity>>;
+/// ```
+pub struct Xor<L: QueryFilter, R: QueryFilter>(PhantomData<(L, R)>);
+
+impl<L: QueryFilter, R: QueryFilter> QueryFilter for Xor<L, R> {
+    type State<'w> = (L::State<'w>, R::State<'w>);
+
+    fn condition() -> QueryCondition {
+        QueryCondition::Or(vec![
+            QueryCondition::And(vec![
+                L::condition(),
+                QueryCondition::Not(Box::new(R::condition())),
+            ]),
+            QueryCondition::And(vec![
+                QueryCondition::Not(Box::new(L::condition())),
+                R::condition(),
+            ]),
+        ])
+    }
+
+    fn state(world: &World) -> Self::State<'_> {
+        (L::state(world), R::state(world))
+    }
+
+    fn driver(_: Self::State<'_>) -> Option<&[usize]> {
+        None
+    }
+
+    fn matches(state: Self::State<'_>, slot: usize) -> bool {
+        L::matches(state.0, slot) ^ R::matches(state.1, slot)
     }
 }

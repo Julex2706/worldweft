@@ -7,8 +7,10 @@ use std::collections::HashSet;
 #[derive(Clone)]
 pub enum QueryCondition {
     True,
+    False,
     Has(TypeId),
     Lacks(TypeId),
+    Not(Box<Self>),
     And(Vec<Self>),
     Or(Vec<Self>),
 }
@@ -26,6 +28,7 @@ impl QueryCondition {
 
         match condition {
             Self::True => Self::has_satisfying_clause(remaining, clause),
+            Self::False => false,
             Self::Has(id) => {
                 if clause.without.contains(id) {
                     return false;
@@ -40,6 +43,15 @@ impl QueryCondition {
                 clause.without.insert(*id);
                 Self::has_satisfying_clause(remaining, clause)
             }
+            Self::Not(child) => {
+                let negated = child.as_ref().clone().negate();
+
+                let mut expanded = Vec::with_capacity(1 + remaining.len());
+                expanded.push(&negated);
+                expanded.extend_from_slice(remaining);
+
+                Self::has_satisfying_clause(&expanded, clause)
+            }
             Self::And(children) => {
                 let mut expanded = Vec::with_capacity(children.len() + remaining.len());
                 expanded.extend(children);
@@ -52,6 +64,22 @@ impl QueryCondition {
                 expanded.extend_from_slice(remaining);
                 Self::has_satisfying_clause(&expanded, clause.clone())
             }),
+        }
+    }
+
+    fn negate(self) -> Self {
+        match self {
+            Self::True => Self::False,
+            Self::False => Self::True,
+            Self::Has(id) => Self::Lacks(id),
+            Self::Lacks(id) => Self::Has(id),
+            Self::Not(child) => *child,
+            Self::And(children) => {
+                Self::Or(children.into_iter().map(Self::negate).collect())
+            }
+            Self::Or(children) => {
+                Self::And(children.into_iter().map(Self::negate).collect())
+            }
         }
     }
 }

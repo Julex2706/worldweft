@@ -28,7 +28,7 @@ The crate provides generational entities, typed components and resources, system
 - **Generational entity identifiers** prevent stale entity handles from referring to a later entity that reuses the same storage slot.
 - **Typed components and resources** let you define game data using ordinary Rust types.
 - **System parameters** provide typed access to resources and entity data without manually passing the world to every system.
-- **Filtered queries** support component reads, writes, entity identifiers, and `With` / `Without` filters. `Or` can combine filters, and the optional `or_data` feature additionally enables it to combine query data.
+- **Filtered queries** support component reads, writes, entity identifiers, and composable filters. `Or` combines alternative query data or filters, while `Xor` matches entities satisfying exactly one of two filters. The optional `or_data` feature enables `Or` to combine query data.
 - **Access conflict checking** detects incompatible parameters within a system when that system is registered.
 - **Deferred commands** let systems request structural world changes without applying them while systems are executing.
 - **Parent-child hierarchies** keep `ChildOf` and `Children` relationships synchronized when changed through world operations.
@@ -39,7 +39,7 @@ The crate provides generational entities, typed components and resources, system
 
 ### Cargo features
 
-- **`or_data`** (disabled by default) enables `Or` as query data. When enabled, `Or<L, R>` can yield either `Left(L)` or `Right(R)`. Without this feature, `Or` is available only for combining query filters.
+- **`or_data`** (disabled by default) enables `Or` as query data. When enabled, `Or<L, R>` can yield either `Left(L)` or `Right(R)`. Without this feature, `Or` is available only for combining query filters. `Xor` is always available as a query filter and does not support query data.
 
 ## Quick start
 
@@ -340,6 +340,7 @@ A query matches entities that satisfy its required query data and filter. Option
 - `Without<T>` matches entities that do not have component `T`.
 - `()` matches without additional filtering.
 - `Or<L, R>` combines two filters and matches entities that satisfy either filter. This functionality is always available, regardless of whether the `or_data` feature is enabled. Unlike tuples, which require every filter to match, `Or` requires only one.
+- `Xor<L, R>` combines two filters and matches entities that satisfy exactly one of the filters. Entities matching both filters, or neither filter, do not match. This functionality is always available.
 
 Filters do not add their component types to the returned query data. Filters can be combined in tuples; every filter in the tuple must match.
 
@@ -674,7 +675,7 @@ Common imports:
 - `Component`, `ChildOf`, `Children`
 - `Resource`, `Event`, `Events`, `Exit`, `Input`, `Key`, `Time`
 - `Commands`, `EntityCommands`, `ChildBuilder`
-- `Query`, `With`, `Without`, `Or`, `Single`
+- `Query`, `With`, `Without`, `Or`, `Xor`, `Single`
 - `Res`, `ResMut`
 - `make_component!`, `make_resource!`, `make_event!`
 
@@ -758,6 +759,7 @@ The world is created by `App`; its constructor is not part of the public API.
 - `param::Query<D, F = ()>`: entity query parameter and its query methods.
 - `param::With<T>` and `param::Without<T>`: component-presence filters.
 - `param::Or<L, R>`: combines two query filters. With the `or_data` feature enabled, it is also a two-variant enum for combining query data, with `Left` and `Right` variants. Provides conversions to and from `Result` and `Option` when query-data support is enabled.
+- `param::Xor<L, R>`: combines two query filters, matching entities that satisfy exactly one filter. Always available; does not support query data.
 - `param::Single<D, F = ()>`: exactly-one-match query parameter; provides `into_inner`.
 - `param::Commands`: deferred world operations, including entity, component, and resource modifications.
 - `param::EntityCommands`: operations targeting one entity.
