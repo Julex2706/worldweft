@@ -74,7 +74,8 @@ type SceneQuery<'w> = Query<
     (
         Entity,
         &'w Name,
-        Or<&'w Keeper, &'w Fixture>,
+        Option<&'w Keeper>,
+        Option<&'w Fixture>,
         Option<&'w Description>,
     ),
     Or<With<Talkable>, With<Interactable>>,
@@ -84,7 +85,7 @@ type SceneQuery<'w> = Query<
 // moved into the player's hierarchy.
 
 type InventoryQuery<'w> = Query<
-    (&'w ChildOf, Or<&'w Oil, &'w Lens>),
+    (&'w ChildOf, Option<&'w Oil>, Option<&'w Lens>),
     (With<Collectible>, Without<Interactable>),
 >;
 
@@ -145,9 +146,7 @@ fn setup_scene(world: &mut World) {
                         .insert(Name("The keeper"))
                         .insert(Keeper)
                         .insert(Talkable)
-                        .insert(Description(
-                            "An old keeper watching over the lighthouse.",
-                        ));
+                        .insert(Description("An old keeper watching over the lighthouse."));
 
                     // The workshop and its contents.
 
@@ -161,9 +160,7 @@ fn setup_scene(world: &mut World) {
                                 .insert(Oil)
                                 .insert(Collectible)
                                 .insert(Interactable)
-                                .insert(Description(
-                                    "A flask of oil for the beacon.",
-                                ));
+                                .insert(Description("A flask of oil for the beacon."));
 
                             workshop
                                 .spawn()
@@ -172,9 +169,7 @@ fn setup_scene(world: &mut World) {
                                 .insert(Lens)
                                 .insert(Collectible)
                                 .insert(Interactable)
-                                .insert(Description(
-                                    "A heavy glass lens, carefully wrapped.",
-                                ));
+                                .insert(Description("A heavy glass lens, carefully wrapped."));
                         });
 
                     // The beacon has deliberately no Description.
@@ -255,8 +250,8 @@ fn capture_input(input: Res<Input>, mut events: ResMut<Events>) {
 // ─────────────────────────── Query helpers ────────────────────────
 
 fn find_fixture(objects: &SceneQuery, wanted: &str) -> Option<Entity> {
-    objects.iter().find_map(|(entity, name, role, _)| {
-        if name.0 == wanted && matches!(role, Right(_)) {
+    objects.iter().find_map(|(entity, name, _, fixture, _)| {
+        if name.0 == wanted && fixture.is_some() {
             Some(entity)
         } else {
             None
@@ -265,30 +260,33 @@ fn find_fixture(objects: &SceneQuery, wanted: &str) -> Option<Entity> {
 }
 
 fn carries_oil(items: &InventoryQuery, player: Entity) -> bool {
-    items.iter().any(|(parent, item)| {
-        parent.parent == player && matches!(item, Left(_))
-    })
+    items
+        .iter()
+        .any(|(parent, oil, _)| parent.parent == player && oil.is_some())
 }
 
 fn carries_lens(items: &InventoryQuery, player: Entity) -> bool {
-    items.iter().any(|(parent, item)| {
-        parent.parent == player && matches!(item, Right(_))
-    })
+    items
+        .iter()
+        .any(|(parent, _, lens)| parent.parent == player && lens.is_some())
 }
 
 fn look_around(objects: &SceneQuery) {
     let mut entries = objects
         .iter()
-        .map(|(_, name, role, description)| {
-            let category = match role {
-                Left(_) => "person",
-                Right(_) => "fixture",
+        .map(|(_, name, keeper, fixture, description)| {
+            let category = if keeper.is_some() {
+                "person"
+            } else if fixture.is_some() {
+                "fixture"
+            } else {
+                unreachable!("every scene entity must be a keeper or fixture")
             };
 
-            let description = description.map_or(
-                "There is nothing more to notice.",
-                |description| description.0,
-            );
+            let description = description
+                .map_or("There is nothing more to notice.", |description| {
+                    description.0
+                });
 
             (name.0, category, description)
         })
@@ -327,9 +325,7 @@ fn process_actions(
             }
 
             Action::Talk => {
-                let keeper_present = objects
-                    .iter()
-                    .any(|(_, _, role, _)| matches!(role, Left(_)));
+                let keeper_present = objects.iter().any(|(_, _, keeper, _, _)| keeper.is_some());
 
                 if !keeper_present {
                     println!("There is nobody here to talk to.");
@@ -482,15 +478,18 @@ fn show_inventory(
 
             let mut contents = items
                 .iter()
-                .filter_map(|(parent, item)| {
+                .filter_map(|(parent, oil, lens)| {
                     if parent.parent != scene.player {
                         return None;
                     }
 
-                    Some(match item {
-                        Left(_) => "Lamp oil",
-                        Right(_) => "Fresnel lens",
-                    })
+                    if oil.is_some() {
+                        Some("Lamp oil")
+                    } else if lens.is_some() {
+                        Some("Fresnel lens")
+                    } else {
+                        None
+                    }
                 })
                 .collect::<Vec<_>>();
 
@@ -513,17 +512,12 @@ fn show_inventory(
 
 // ─────────────────────────── Time system ──────────────────────────
 
-fn advance_storm(
-    time: Res<Time>,
-    mut storm: ResMut<Storm>,
-    mut exit: ResMut<Exit>,
-) {
+fn advance_storm(time: Res<Time>, mut storm: ResMut<Storm>, mut exit: ResMut<Exit>) {
     if exit.requested() {
         return;
     }
 
-    storm.remaining =
-        (storm.remaining - time.delta_seconds()).max(0.0);
+    storm.remaining = (storm.remaining - time.delta_seconds()).max(0.0);
 
     if storm.remaining <= 30.0 && !storm.warned {
         storm.warned = true;

@@ -1,24 +1,39 @@
-//! Query data that matches either of two query data types.
+//! Query data and filters that match either of two query types.
 //!
-//! [`Or`] contains either a [`Left`] value or a [`Right`] value.
-//! It provides methods for inspecting, extracting, transforming,
-//! and converting between its variants.
+//! [`Or`] combines two query data types or two query filters.
+//!
+//! As query data, [`Or`] contains either a [`Left`] value or a
+//! [`Right`] value. It provides methods for inspecting, extracting,
+//! transforming, and converting between its variants.
 //!
 //! As query data, [`Or`] matches a slot if either query data type
 //! matches it. If both match, the left variant takes precedence.
 //!
-//! As a query filter, [`Or`] matches a slot if either filter matches it.
+//! As a query filter, [`Or`] matches a slot if either filter
+//! matches it.
 //!
-//! It can also be converted to and from [`Result`] and [`Option`].
+//! The query data functionality is gated behind the `or_data`
+//! feature, which is disabled by default. The query filter
+//! functionality is always available.
+//!
+//! When enabled as query data, [`Or`] can also be converted to
+//! and from [`Result`] and [`Option`].
 
+#[cfg(feature = "or_data")]
 use super::QueryData;
+#[cfg(feature = "or_data")]
 use super::data::{Mutability, Mutable, QueryDataMut};
 use super::filter::QueryFilter;
 use crate::system::access::QueryCondition;
 use crate::world::World;
+#[cfg(feature = "or_data")]
 use std::any::TypeId;
+#[cfg(not(feature = "or_data"))]
+use std::marker::PhantomData;
+#[cfg(feature = "or_data")]
 use std::rc::Rc;
 
+#[cfg(feature = "or_data")]
 /// A value that contains either an `L` or an `R`.
 ///
 /// `Or` is similar to [`Result`], but uses [`Left`] and [`Right`]
@@ -29,8 +44,18 @@ pub enum Or<L, R> {
     /// Contains a value of type `R`.
     Right(R),
 }
+#[cfg(feature = "or_data")]
 pub use Or::*;
 
+#[cfg(not(feature = "or_data"))]
+/// A filter that matches an entity if either of two query filters match.
+///
+/// When the `or_data` feature is disabled, `Or` is available only as a
+/// [`QueryFilter`]. Enabling `or_data` additionally makes it available as
+/// query data, with [`Left`] and [`Right`] variants.
+pub struct Or<L, R>(PhantomData<(L, R)>);
+
+#[cfg(feature = "or_data")]
 impl<L, R> Or<L, R> {
     /// Returns `true` if this value is [`Left`].
     pub fn is_left(&self) -> bool {
@@ -182,6 +207,7 @@ impl<L, R> Or<L, R> {
     }
 }
 
+#[cfg(feature = "or_data")]
 /// Converts an [`Or`] into a [`Result`].
 ///
 /// [`Left`] becomes [`Ok`], and [`Right`] becomes
@@ -195,6 +221,7 @@ impl<L, R> From<Or<L, R>> for Result<L, R> {
     }
 }
 
+#[cfg(feature = "or_data")]
 /// Converts an [`Or`] into an [`Option`].
 ///
 /// [`Left`] becomes [`Some`], while [`Right`] becomes
@@ -205,6 +232,7 @@ impl<L, R> From<Or<L, R>> for Option<L> {
     }
 }
 
+#[cfg(feature = "or_data")]
 /// Converts a [`Result`] into an [`Or`].
 ///
 /// [`Ok`] becomes [`Left`], and [`Err`] becomes
@@ -218,6 +246,7 @@ impl<L, R> From<Result<L, R>> for Or<L, R> {
     }
 }
 
+#[cfg(feature = "or_data")]
 /// Converts an [`Option`] into an [`Or`].
 ///
 /// [`Some`] becomes [`Left`], while [`None`] becomes
@@ -230,6 +259,8 @@ impl<L, R: Default> From<Option<L>> for Or<L, R> {
         }
     }
 }
+
+#[cfg(feature = "or_data")]
 
 impl<L: QueryData, R: QueryData> QueryData for Or<L, R> {
     type Item<'w> = Or<L::Item<'w>, R::Item<'w>>;
@@ -285,6 +316,8 @@ impl<L: QueryData, R: QueryData> QueryData for Or<L, R> {
         }
     }
 }
+
+#[cfg(feature = "or_data")]
 
 impl<L: QueryData, R: QueryData> QueryDataMut for Or<L, R>
 where

@@ -3,15 +3,16 @@
 //! Provides [`Query`], which allows systems to retrieve and iterate over
 //! entities whose components match specified query data and filters.
 //! Includes [`With`] and [`Without`] for filtering entities by component
-//! presence, and [`Or`](or::Or) for matching either of two query data types or
+//! presence, and [`Or`](or::Or) for combining alternative query data or
 //! filters.
 //!
 //! Query data determines which components are accessed and whether they
-//! are accessed immutably or mutably. [`Or`](or::Or) matches an entity if either
-//! of its query data types matches. If both match, the left variant takes
-//! precedence. An optional filter further restricts which entities match
-//! without adding those components to the returned query data. [`Or`](or::Or) can
-//! also combine filters, matching an entity if either filter matches.
+//! are accessed immutably or mutably. With the `or_data` feature enabled,
+//! [`Or`](or::Or) can combine two query data types, matching an entity if
+//! either type matches. If both match, the left variant takes precedence.
+//! This feature is disabled by default. [`Or`](or::Or) can also combine
+//! filters, matching an entity if either filter matches. This functionality
+//! is always available, regardless of the `or_data` feature.
 //!
 //! Queries can retrieve data for individual entities, check whether an
 //! entity matches, or iterate over all matching entities. Mutable query

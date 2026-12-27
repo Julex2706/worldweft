@@ -28,7 +28,7 @@ The crate provides generational entities, typed components and resources, system
 - **Generational entity identifiers** prevent stale entity handles from referring to a later entity that reuses the same storage slot.
 - **Typed components and resources** let you define game data using ordinary Rust types.
 - **System parameters** provide typed access to resources and entity data without manually passing the world to every system.
-- **Filtered queries** support component reads, writes, entity identifiers, and `With` / `Without` filters, as well as `Or` for combining query data and filters.
+- **Filtered queries** support component reads, writes, entity identifiers, and `With` / `Without` filters. `Or` can combine filters, and the optional `or_data` feature additionally enables it to combine query data.
 - **Access conflict checking** detects incompatible parameters within a system when that system is registered.
 - **Deferred commands** let systems request structural world changes without applying them while systems are executing.
 - **Parent-child hierarchies** keep `ChildOf` and `Children` relationships synchronized when changed through world operations.
@@ -36,6 +36,10 @@ The crate provides generational entities, typed components and resources, system
 - **Keyboard state tracking** exposes pressed keys, key transitions, typed characters, and modifiers.
 - **Deterministic frame stepping** supports tests and scripted input without entering terminal raw mode.
 - **Plugins** group reusable application setup.
+
+### Cargo features
+
+- **`or_data`** (disabled by default) enables `Or` as query data. When enabled, `Or<L, R>` can yield either `Left(L)` or `Right(R)`. Without this feature, `Or` is available only for combining query filters.
 
 ## Quick start
 
@@ -326,16 +330,16 @@ The query data determines what each match yields:
 - `Entity` yields the entity identifier.
 - `Option<D>` optionally fetches query data. It yields `Some` when the entity matches `D`, or `None` otherwise. Missing optional components do not exclude an entity from the query.
 - Tuples combine multiple query items, for example `(Entity, &Position)` or `(&Position, &mut Velocity)`.
-- `Or<L, R>` matches entities that satisfy either `L` or `R`. It yields `Or::Left` when both match, giving the left query data precedence; otherwise, it yields `Or::Right`.
+- `Or<L, R>` combines alternative query data. This functionality requires the `or_data` feature. When an entity matches both alternatives, the left alternative takes precedence; otherwise, the matching alternative is returned as `Or::Left` or `Or::Right`.
 
-A query only matches entities that contain all requested component types and satisfy its filter.
+A query matches entities that satisfy its required query data and filter. Optional query data does not exclude entities when its component is absent. Alternative query data matches when either alternative matches.
 
 ### Filters
 
 - `With<T>` matches entities that have component `T`.
 - `Without<T>` matches entities that do not have component `T`.
 - `()` matches without additional filtering.
-- `Or<L, R>` can combine two filters. It matches entities that satisfy either filter. Unlike tuples, which require every filter to match, `Or` requires only one.
+- `Or<L, R>` combines two filters and matches entities that satisfy either filter. This functionality is always available, regardless of whether the `or_data` feature is enabled. Unlike tuples, which require every filter to match, `Or` requires only one.
 
 Filters do not add their component types to the returned query data. Filters can be combined in tuples; every filter in the tuple must match.
 
@@ -670,9 +674,11 @@ Common imports:
 - `Component`, `ChildOf`, `Children`
 - `Resource`, `Event`, `Events`, `Exit`, `Input`, `Key`, `Time`
 - `Commands`, `EntityCommands`, `ChildBuilder`
-- `Query`, `With`, `Without`, `Single`
+- `Query`, `With`, `Without`, `Or`, `Single`
 - `Res`, `ResMut`
 - `make_component!`, `make_resource!`, `make_event!`
+
+When the `or_data` feature is enabled, the prelude also exports `Left` and `Right`.
 
 ### `app`
 
@@ -751,7 +757,7 @@ The world is created by `App`; its constructor is not part of the public API.
 - `param::Res<T>` and `param::ResMut<T>`: shared and mutable resource parameters. Both can be wrapped in `Option` to allow access to resources that may be absent.
 - `param::Query<D, F = ()>`: entity query parameter and its query methods.
 - `param::With<T>` and `param::Without<T>`: component-presence filters.
-- `param::Or<L, R>`: two-variant enum used to combine query data or filters; also provides conversions to and from `Result` and `Option`.
+- `param::Or<L, R>`: combines two query filters. With the `or_data` feature enabled, it is also a two-variant enum for combining query data, with `Left` and `Right` variants. Provides conversions to and from `Result` and `Option` when query-data support is enabled.
 - `param::Single<D, F = ()>`: exactly-one-match query parameter; provides `into_inner`.
 - `param::Commands`: deferred world operations, including entity, component, and resource modifications.
 - `param::EntityCommands`: operations targeting one entity.

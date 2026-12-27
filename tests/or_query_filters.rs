@@ -131,6 +131,7 @@ fn detects_overlap_when_or_has_a_without_branch() {
     );
 }
 
+#[cfg(feature = "or_data")]
 #[test]
 #[should_panic(expected = "accesses the same component more than once")]
 fn detects_shared_mutable_access_inside_one_or_data_parameter() {

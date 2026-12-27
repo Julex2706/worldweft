@@ -1,3 +1,5 @@
+#![cfg(feature = "or_data")]
+
 use worldweft::prelude::*;
 
 #[test]

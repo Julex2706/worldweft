@@ -23,3 +23,7 @@ path = "src/bin/demo.rs"
 
 [dependencies]
 crossterm = "0.29.0"
+
+[features]
+default = []
+or_data = []
