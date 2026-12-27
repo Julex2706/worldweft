@@ -16,11 +16,15 @@ use std::any::TypeId;
 use std::cell::{Ref, RefMut};
 use std::rc::Rc;
 
+mod private {
+    pub trait Sealed {}
+}
+
 /// Describes data that can be retrieved for each entity in a query.
 ///
 /// Implementations define how query data is accessed, matched, fetched,
 /// and represented in borrowed and owned forms.
-pub trait QueryData {
+pub trait QueryData: private::Sealed {
     /// The item produced when fetching this query data.
     type Item<'w>;
 
@@ -105,12 +109,17 @@ fn storage_cell<T: Component>(storage: Option<&ComponentStorage<T>>, slot: usize
 
 // --- Entity ---
 
+#[doc(hidden)]
+#[derive(Copy, Clone)]
+pub struct EntityQueryState<'w>(&'w [EntityData]);
+
+impl private::Sealed for Entity {}
 impl QueryData for Entity {
     type Item<'w> = Entity;
     type Part<'w> = Entity;
     type Owned = Entity;
     type Mutability = ReadOnly;
-    type State<'w> = &'w [EntityData];
+    type State<'w> = EntityQueryState<'w>;
 
     fn access(_: &mut Vec<(TypeId, bool)>) {}
 
@@ -119,7 +128,7 @@ impl QueryData for Entity {
     }
 
     fn state(world: &World) -> Self::State<'_> {
-        world.entity_slots()
+        EntityQueryState(world.entity_slots())
     }
 
     fn driver(_: Self::State<'_>) -> Option<&[usize]> {
@@ -131,11 +140,11 @@ impl QueryData for Entity {
     }
 
     fn fetch(state: Self::State<'_>, slot: usize) -> Self::Item<'_> {
-        state[slot].id
+        state.0[slot].id
     }
 
     fn fetch_part(state: Self::State<'_>, slot: usize) -> Self::Part<'_> {
-        state[slot].id
+        state.0[slot].id
     }
 
     fn fetch_owned(world: &Rc<World>, slot: usize) -> Self::Owned {
@@ -145,6 +154,7 @@ impl QueryData for Entity {
 
 // --- &T ---
 
+impl<T: Component> private::Sealed for &T {}
 impl<T: Component> QueryData for &T {
     type Item<'w> = Ref<'w, T>;
     type Part<'w> = Ref<'w, T>;
@@ -187,6 +197,7 @@ impl<T: Component> QueryData for &T {
 
 // --- &mut T ---
 
+impl<T: Component> private::Sealed for &mut T {}
 impl<T: Component> QueryData for &mut T {
     type Item<'w> = Ref<'w, T>;
     type Part<'w> = RefMut<'w, T>;
@@ -237,6 +248,7 @@ impl<T: Component> QueryDataMut for &mut T {
 
 // --- Option ---
 
+impl<D: QueryData> private::Sealed for Option<D> {}
 impl<D: QueryData> QueryData for Option<D> {
     type Item<'w> = Option<D::Item<'w>>;
     type Part<'w> = Option<D::Part<'w>>;
@@ -314,6 +326,7 @@ macro_rules! combined_mutability {
 
 macro_rules! impl_query_data_tuple {
     ($($T:ident),+) => {
+        impl<$($T: QueryData),+> private::Sealed for ($($T,)+) {}
         impl<$($T: QueryData),+> QueryData for ($($T,)+) {
             type Item<'w> = ($($T::Item<'w>,)+);
             type Part<'w> = ($($T::Part<'w>,)+);

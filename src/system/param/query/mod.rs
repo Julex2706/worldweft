@@ -21,12 +21,11 @@
 //! operations are available when the query data supports mutable access.
 //! The iteration order is unspecified.
 
-use self::data::QueryData;
 use self::filter::QueryFilter;
 use crate::entity::{Entity, EntityData};
 use crate::system::access::{ParamAccess, SystemAccess};
 use crate::system::param::SystemParam;
-use crate::system::param::query::data::QueryDataMut;
+use crate::system::param::query::data::{QueryDataMut, QueryData};
 use crate::world::World;
 use std::marker::PhantomData;
 use std::rc::Rc;

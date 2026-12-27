@@ -54,7 +54,7 @@ impl Entity {
 /// This type is used internally by [`World`](crate::world::World) to track
 /// entity lifetimes and validate entity identifiers. It is not intended
 /// to be constructed or managed directly by application code.
-pub struct EntityData {
+pub(crate) struct EntityData {
     pub(crate) id: Entity,
     pub(crate) alive: bool,
 }

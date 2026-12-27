@@ -334,6 +334,7 @@ where
     }
 }
 
+impl<L: QueryFilter, R: QueryFilter> super::filter::private::Sealed for Or<L, R> {}
 impl<L: QueryFilter, R: QueryFilter> QueryFilter for Or<L, R> {
     type State<'w> = (L::State<'w>, R::State<'w>);
 
@@ -369,6 +370,7 @@ impl<L: QueryFilter, R: QueryFilter> QueryFilter for Or<L, R> {
 /// ```
 pub struct Xor<L: QueryFilter, R: QueryFilter>(PhantomData<(L, R)>);
 
+impl<L: QueryFilter, R: QueryFilter> super::filter::private::Sealed for Xor<L, R> {}
 impl<L: QueryFilter, R: QueryFilter> QueryFilter for Xor<L, R> {
     type State<'w> = (L::State<'w>, R::State<'w>);
 
