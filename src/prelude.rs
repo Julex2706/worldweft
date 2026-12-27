@@ -47,7 +47,7 @@ pub use crate::system::param::query::Query;
 #[cfg(feature = "or_data")]
 pub use crate::system::param::query::or::{Left, Right};
 pub use crate::system::param::query::or::{Or, Xor};
-pub use crate::system::param::query::{With, Without};
+pub use crate::system::param::query::filter::{With, Without};
 pub use crate::system::param::res::{Res, ResMut};
 pub use crate::system::param::single::Single;
 

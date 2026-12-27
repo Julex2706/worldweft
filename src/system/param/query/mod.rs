@@ -232,9 +232,8 @@ impl<D: QueryData, F: QueryFilter> Iterator for Matches<'_, D, F> {
     }
 }
 
-pub(crate) mod data;
+pub mod data;
 
-pub(crate) mod filter;
-pub use filter::{With, Without};
+pub mod filter;
 
 pub mod or;

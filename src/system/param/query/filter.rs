@@ -1,3 +1,9 @@
+//! Query filters for selecting entities.
+//!
+//! Defines [`QueryFilter`] and its implementations, which determine whether
+//! entities satisfy component-presence conditions when matching a query.
+//! Includes [`With`] and [`Without`] for filtering by component presence.
+
 use crate::component::Component;
 use crate::component::storage::ComponentStorage;
 use crate::helpers::for_each;
@@ -8,15 +14,21 @@ use crate::world::World;
 use std::any::TypeId;
 use std::marker::PhantomData;
 
+/// Describes the conditions used to filter entities in a query.
 pub trait QueryFilter {
+    /// The state required to evaluate this filter.
     type State<'w>: Copy;
 
+    /// Returns the component-presence condition required by this filter.
     fn condition() -> QueryCondition;
 
+    /// Creates the state required to evaluate this filter from a world.
     fn state(world: &World) -> Self::State<'_>;
 
+    /// Returns the component storage slots used to drive query iteration, if any.
     fn driver(state: Self::State<'_>) -> Option<&[usize]>;
 
+    /// Determines whether the specified entity slot satisfies this filter.
     fn matches(state: Self::State<'_>, slot: usize) -> bool;
 }
 
