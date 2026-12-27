@@ -109,9 +109,9 @@ fn storage_cell<T: Component>(storage: Option<&ComponentStorage<T>>, slot: usize
 
 // --- Entity ---
 
-#[doc(hidden)]
+/// State for retrieving entity IDs.
 #[derive(Copy, Clone)]
-pub struct EntityQueryState<'w>(&'w [EntityData]);
+pub struct EntityQueryState<'w>(pub(crate) &'w [EntityData]);
 
 impl private::Sealed for Entity {}
 impl QueryData for Entity {
