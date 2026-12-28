@@ -261,7 +261,8 @@ impl<L, R: Default> From<Option<L>> for Or<L, R> {
 }
 
 #[cfg(feature = "or_data")]
-
+impl<L: QueryData, R: QueryData> super::data::private::Sealed for Or<L, R> {}
+#[cfg(feature = "or_data")]
 impl<L: QueryData, R: QueryData> QueryData for Or<L, R> {
     type Item<'w> = Or<L::Item<'w>, R::Item<'w>>;
     type Part<'w> = Or<L::Part<'w>, R::Part<'w>>;

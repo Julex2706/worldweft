@@ -16,7 +16,7 @@ use std::any::TypeId;
 use std::cell::{Ref, RefMut};
 use std::rc::Rc;
 
-mod private {
+pub(crate) mod private {
     pub trait Sealed {}
 }
 

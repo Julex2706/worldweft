@@ -14,7 +14,7 @@ use std::collections::HashSet;
 ///
 /// Used to determine whether two queries can match the same entity.
 #[derive(Clone)]
-pub(crate) enum QueryCondition {
+pub enum QueryCondition {
     /// An unconditional condition that always matches.
     True,
     /// An impossible condition that never matches.
