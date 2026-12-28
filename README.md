@@ -325,6 +325,7 @@ fn inspect_players(players: Query<(Entity, &Position), With<Player>>) {
 
 The query data determines what each match yields:
 
+- `()` matches every alive entity and yields no query data.
 - `&T` reads a component.
 - `&mut T` reads and mutates a component.
 - `Entity` yields the entity identifier.
@@ -332,7 +333,10 @@ The query data determines what each match yields:
 - Tuples combine multiple query items, for example `(Entity, &Position)` or `(&Position, &mut Velocity)`.
 - `Or<L, R>` combines alternative query data. This functionality requires the `or_data` feature. When an entity matches both alternatives, the left alternative takes precedence; otherwise, the matching alternative is returned as `Or::Left` or `Or::Right`.
 
-A query matches entities that satisfy its required query data and filter. Optional query data does not exclude entities when its component is absent. Alternative query data matches when either alternative matches.
+A query matches entities that satisfy its required query data and filter.
+Optional query data does not exclude entities when its component is absent.
+Unit query data matches every alive entity without fetching any data.
+Alternative query data matches when either alternative matches.
 
 ### Filters
 

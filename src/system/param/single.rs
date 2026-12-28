@@ -9,6 +9,7 @@
 //! the entity's component storage.
 
 use super::query::Matches;
+use crate::entity::Entity;
 use crate::prelude::World;
 use crate::system::access::{ParamAccess, SystemAccess};
 use crate::system::param::SystemParam;
@@ -30,7 +31,7 @@ use std::rc::Rc;
 /// owned query data permits it.
 ///
 /// The system panics if no entity or more than one entity matches.
-pub struct Single<D: QueryData, F: QueryFilter = ()> {
+pub struct Single<D: QueryData = Entity, F: QueryFilter = ()> {
     item: D::Owned,
     _filter: PhantomData<F>,
 }

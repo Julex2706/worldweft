@@ -107,6 +107,49 @@ fn storage_cell<T: Component>(storage: Option<&ComponentStorage<T>>, slot: usize
         .expect("fetched a slot that does not match the query")
 }
 
+// --- () ---
+
+impl private::Sealed for () {}
+impl QueryData for () {
+    type Item<'w> = ();
+    type Part<'w> = ();
+    type Owned = ();
+    type Mutability = ReadOnly;
+    type State<'w> = ();
+
+    fn access(_: &mut Vec<(TypeId, bool)>) {
+
+    }
+
+    fn condition() -> QueryCondition {
+        QueryCondition::True
+    }
+
+    fn state(_: &World) -> Self::State<'_> {
+        ()
+    }
+
+    fn driver(_: Self::State<'_>) -> Option<&[usize]> {
+        None
+    }
+
+    fn matches(_: Self::State<'_>, _: usize) -> bool {
+        true
+    }
+
+    fn fetch(_: Self::State<'_>, _: usize) -> Self::Item<'_> {
+        ()
+    }
+
+    fn fetch_part(_: Self::State<'_>, _: usize) -> Self::Part<'_> {
+        ()
+    }
+
+    fn fetch_owned(_: &Rc<World>, _: usize) -> Self::Owned {
+        ()
+    }
+}
+
 // --- Entity ---
 
 /// State for retrieving entity IDs.
