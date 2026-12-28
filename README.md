@@ -28,7 +28,7 @@ The crate provides generational entities, typed components and resources, system
 - **Generational entity identifiers** prevent stale entity handles from referring to a later entity that reuses the same storage slot.
 - **Typed components and resources** let you define game data using ordinary Rust types.
 - **System parameters** provide typed access to resources and entity data without manually passing the world to every system.
-- **Filtered queries** support component reads, writes, entity identifiers, and composable filters. `Or` combines alternative query data or filters, while `Xor` matches entities satisfying exactly one of two filters. The optional `or_data` feature enables `Or` to combine query data.
+- **Filtered queries** support component reads, writes, entity identifiers, and composable filters. `Or` combines alternative query data or filters, while `Xor` matches entities satisfying exactly one of two alternatives. The optional `or_data` feature enables both `Or` and `Xor` to combine query data.
 - **Access conflict checking** detects incompatible parameters within a system when that system is registered.
 - **Deferred commands** let systems request structural world changes without applying them while systems are executing.
 - **Parent-child hierarchies** keep `ChildOf` and `Children` relationships synchronized when changed through world operations.
@@ -39,7 +39,7 @@ The crate provides generational entities, typed components and resources, system
 
 ### Cargo features
 
-- **`or_data`** (disabled by default) enables `Or` as query data. When enabled, `Or<L, R>` can yield either `Left(L)` or `Right(R)`. Without this feature, `Or` is available only for combining query filters. `Xor` is always available as a query filter and does not support query data.
+- **`or_data`** (disabled by default) enables `Or` and `Xor` as query data. Both can yield either a `Left(L)` or `Right(R)` value. Without this feature, both are available only for combining query filters.
 
 ## Quick start
 
@@ -332,11 +332,12 @@ The query data determines what each match yields:
 - `Option<D>` optionally fetches query data. It yields `Some` when the entity matches `D`, or `None` otherwise. Missing optional components do not exclude an entity from the query.
 - Tuples combine multiple query items, for example `(Entity, &Position)` or `(&Position, &mut Velocity)`.
 - `Or<L, R>` combines alternative query data. This functionality requires the `or_data` feature. When an entity matches both alternatives, the left alternative takes precedence; otherwise, the matching alternative is returned as `Or::Left` or `Or::Right`.
+- `Xor<L, R>` combines exclusive query data. This functionality requires the `or_data` feature. An entity matches only when exactly one alternative matches, and the corresponding value is returned as `Xor::Left` or `Xor::Right`.
 
 A query matches entities that satisfy its required query data and filter.
 Optional query data does not exclude entities when its component is absent.
 Unit query data matches every alive entity without fetching any data.
-Alternative query data matches when either alternative matches.
+Alternative query data matches when either alternative matches. Exclusive query data matches only when exactly one alternative matches.
 
 ### Filters
 
@@ -762,8 +763,8 @@ The world is created by `App`; its constructor is not part of the public API.
 - `param::Res<T>` and `param::ResMut<T>`: shared and mutable resource parameters. Both can be wrapped in `Option` to allow access to resources that may be absent.
 - `param::Query<D, F = ()>`: entity query parameter and its query methods.
 - `param::With<T>` and `param::Without<T>`: component-presence filters.
-- `param::Or<L, R>`: combines two query filters. With the `or_data` feature enabled, it is also a two-variant enum for combining query data, with `Left` and `Right` variants. Provides conversions to and from `Result` and `Option` when query-data support is enabled.
-- `param::Xor<L, R>`: combines two query filters, matching entities that satisfy exactly one filter. Always available; does not support query data.
+- `param::Or<L, R>`: combines two query filters. With the `or_data` feature enabled, it is also a two-variant enum for combining alternative query data, with `Left` and `Right` variants. Provides conversions to and from `Result` and `Option` when query-data support is enabled.
+- `param::Xor<L, R>`: combines two query filters, matching entities that satisfy exactly one filter. With the `or_data` feature enabled, it is also a two-variant enum for combining exclusive query data. Provides conversions to and from `Result` and `Option` when query-data support is enabled.
 - `param::Single<D, F = ()>`: exactly-one-match query parameter; provides `into_inner`.
 - `param::Commands`: deferred world operations, including entity, component, and resource modifications.
 - `param::EntityCommands`: operations targeting one entity.
