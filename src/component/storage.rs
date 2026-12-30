@@ -1,9 +1,18 @@
+//! Sparse-set storage for components.
+//!
+//! Stores component values by entity slot, providing efficient insertion,
+//! removal, and lookup while keeping the dense storage compact.
+
 use crate::cell::Slot;
 use crate::component::Component;
 use std::any::Any;
 
 const EMPTY: usize = usize::MAX;
 
+/// Stores components of a single type using sparse-set storage.
+///
+/// Maps entity slots to densely stored component values, allowing efficient
+/// lookup, insertion, and removal.
 pub struct ComponentStorage<T: Component> {
     sparse: Vec<usize>,
     slots: Vec<usize>,

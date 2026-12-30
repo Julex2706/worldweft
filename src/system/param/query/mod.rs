@@ -1,29 +1,32 @@
 //! Entity queries for systems.
 //!
-//! Provides [`Query`], which allows systems to retrieve and iterate over
-//! entities whose components match specified query data and filters.
-//! Includes [`With`] and [`Without`] for filtering entities by component
-//! presence, and [`Or`] for matching either of two query data types or
-//! filters.
+//! Provides [`Query`], which allows systems to retrieve data from entities
+//! that satisfy specified component requirements and filters.
 //!
-//! Query data determines which components are accessed and whether they
-//! are accessed immutably or mutably. [`Or`] matches an entity if either
-//! of its query data types matches. If both match, the left variant takes
-//! precedence. An optional filter further restricts which entities match
-//! without adding those components to the returned query data. [`Or`] can
-//! also combine filters, matching an entity if either filter matches.
+//! Query data determines which components are accessed and whether they are
+//! accessed immutably or mutably. Query filters impose additional requirements
+//! on matching entities without contributing data to the query result.
+//!
+//! [`With`] and [`Without`] filter entities based on component presence or
+//! absence. [`Or`](or::Or) and [`Xor`](or::Xor) combine filters, matching
+//! entities when either filter or exactly one filter, respectively, matches.
+//!
+//! With the `or_data` feature enabled, [`Or`](or::Or) can also combine two
+//! query data types. An entity matches if either type matches. When both
+//! match, the left variant takes precedence. This feature is disabled by
+//! default.
 //!
 //! Queries can retrieve data for individual entities, check whether an
-//! entity matches, or iterate over all matching entities. Mutable query
-//! operations are available when the query data supports mutable access.
+//! entity matches, or iterate over all matching entities. Mutable access
+//! is available when the query data supports it.
+//!
 //! The iteration order is unspecified.
 
-use self::data::QueryData;
 use self::filter::QueryFilter;
 use crate::entity::{Entity, EntityData};
 use crate::system::access::{ParamAccess, SystemAccess};
 use crate::system::param::SystemParam;
-use crate::system::param::query::data::QueryDataMut;
+use crate::system::param::query::data::{QueryDataMut, QueryData};
 use crate::world::World;
 use std::marker::PhantomData;
 use std::rc::Rc;
@@ -32,17 +35,20 @@ use std::slice;
 /// Provides access to entities matching specified query data and filters.
 ///
 /// `D` determines which components are accessed and how they are accessed.
-/// `F` restricts which entities match the query without adding components
-/// to the returned query data.
+/// It defaults to [`Entity`], allowing queries to retrieve entity identifiers
+/// without explicitly specifying query data.
 ///
-/// The filter defaults to `()`, which imposes no additional filtering.
+/// `F` restricts which entities match the query without adding components
+/// to the returned query data. It defaults to `()`, which imposes no
+/// additional filtering.
+///
 /// Use [`With`] and [`Without`] to match entities based on component
 /// presence or absence.
 ///
 /// Queries can retrieve data for individual entities or iterate over all
 /// matching entities. Mutable access is available when `D` supports mutable
 /// query data.
-pub struct Query<D: QueryData, F: QueryFilter = ()> {
+pub struct Query<D: QueryData = Entity, F: QueryFilter = ()> {
     world: Rc<World>,
     _marker: PhantomData<fn() -> (D, F)>,
 }
@@ -229,9 +235,8 @@ impl<D: QueryData, F: QueryFilter> Iterator for Matches<'_, D, F> {
     }
 }
 
-pub(crate) mod data;
+pub mod data;
 
-pub(crate) mod filter;
-pub use filter::{With, Without};
+pub mod filter;
 
 pub mod or;

@@ -12,7 +12,9 @@
 //!   [`Event`], [`Exit`], [`Input`], and [`Time`].
 //! - System parameters for accessing resources, querying entities,
 //!   combining query data and filters, modifying entities, and spawning
-//!   children.
+//!   children. Combining query data with [`Or`] requires the `or_data`
+//!   feature, which is disabled by default. [`Or`] and [`Xor`] can always
+//!   be used to combine query filters.
 //! - Macros for implementing the [`Component`], [`Resource`], and
 //!   [`Event`] traits.
 //!
@@ -42,8 +44,8 @@ pub use crate::resource::time::Time;
 // Systems and their parameters.
 pub use crate::system::param::commands::{ChildBuilder, Commands, EntityCommands};
 pub use crate::system::param::query::Query;
-pub use crate::system::param::query::or::{Left, Or, Right};
-pub use crate::system::param::query::{With, Without};
+pub use crate::system::param::query::or::{Or, Xor};
+pub use crate::system::param::query::filter::{With, Without};
 pub use crate::system::param::res::{Res, ResMut};
 pub use crate::system::param::single::Single;
 

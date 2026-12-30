@@ -1,15 +1,33 @@
+//! Query access tracking and conflict detection.
+//!
+//! Represents component access requirements as logical conditions and uses
+//! them to determine whether system parameters can safely access the world
+//! concurrently.
+
 use crate::resource::Resource;
 use crate::system::param::query::data::QueryData;
 use crate::system::param::query::filter::QueryFilter;
 use std::any::{TypeId, type_name};
 use std::collections::HashSet;
 
+/// A logical condition describing the component requirements of a query.
+///
+/// Used to determine whether two queries can match the same entity.
 #[derive(Clone)]
 pub enum QueryCondition {
+    /// An unconditional condition that always matches.
     True,
+    /// An impossible condition that never matches.
+    False,
+    /// Requires the entity to have the specified component type.
     Has(TypeId),
+    /// Requires the entity not to have the specified component type.
     Lacks(TypeId),
+    /// Negates the contained condition.
+    Not(Box<Self>),
+    /// Requires all contained conditions to match.
     And(Vec<Self>),
+    /// Requires at least one contained condition to match.
     Or(Vec<Self>),
 }
 
@@ -26,6 +44,7 @@ impl QueryCondition {
 
         match condition {
             Self::True => Self::has_satisfying_clause(remaining, clause),
+            Self::False => false,
             Self::Has(id) => {
                 if clause.without.contains(id) {
                     return false;
@@ -40,6 +59,15 @@ impl QueryCondition {
                 clause.without.insert(*id);
                 Self::has_satisfying_clause(remaining, clause)
             }
+            Self::Not(child) => {
+                let negated = child.as_ref().clone().negate();
+
+                let mut expanded = Vec::with_capacity(1 + remaining.len());
+                expanded.push(&negated);
+                expanded.extend_from_slice(remaining);
+
+                Self::has_satisfying_clause(&expanded, clause)
+            }
             Self::And(children) => {
                 let mut expanded = Vec::with_capacity(children.len() + remaining.len());
                 expanded.extend(children);
@@ -52,6 +80,22 @@ impl QueryCondition {
                 expanded.extend_from_slice(remaining);
                 Self::has_satisfying_clause(&expanded, clause.clone())
             }),
+        }
+    }
+
+    fn negate(self) -> Self {
+        match self {
+            Self::True => Self::False,
+            Self::False => Self::True,
+            Self::Has(id) => Self::Lacks(id),
+            Self::Lacks(id) => Self::Has(id),
+            Self::Not(child) => *child,
+            Self::And(children) => {
+                Self::Or(children.into_iter().map(Self::negate).collect())
+            }
+            Self::Or(children) => {
+                Self::And(children.into_iter().map(Self::negate).collect())
+            }
         }
     }
 }

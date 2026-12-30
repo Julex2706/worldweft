@@ -50,6 +50,6 @@ macro_rules! make_component {
     };
 }
 
-pub(crate) mod storage;
+pub mod storage;
 
 pub mod hierarchy;
