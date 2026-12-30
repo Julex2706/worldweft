@@ -31,6 +31,7 @@ use crate::system::access::QueryCondition;
 use crate::world::World;
 #[cfg(feature = "or_data")]
 use std::any::TypeId;
+#[cfg(not(feature = "or_data"))]
 use std::marker::PhantomData;
 #[cfg(feature = "or_data")]
 use std::rc::Rc;
@@ -46,8 +47,6 @@ pub enum Or<L, R> {
     /// Contains a value of type `R`.
     Right(R),
 }
-#[cfg(feature = "or_data")]
-pub use Or::*;
 
 #[cfg(not(feature = "or_data"))]
 /// A filter that matches an entity if either of two query filters match.
@@ -61,20 +60,20 @@ pub struct Or<L, R>(PhantomData<(L, R)>);
 impl<L, R> Or<L, R> {
     /// Returns `true` if this value is [`Left`].
     pub fn is_left(&self) -> bool {
-        matches!(self, Left(_))
+        matches!(self, Self::Left(_))
     }
 
     /// Returns `true` if this value is [`Right`].
     pub fn is_right(&self) -> bool {
-        matches!(self, Right(_))
+        matches!(self, Self::Right(_))
     }
 
     /// Returns a reference to the contained left value, or [`None`] if this
     /// value is [`Right`].
     pub fn left(&self) -> Option<&L> {
         match self {
-            Left(l) => Some(l),
-            Right(_) => None,
+            Self::Left(l) => Some(l),
+            Self::Right(_) => None,
         }
     }
 
@@ -82,8 +81,8 @@ impl<L, R> Or<L, R> {
     /// value is [`Left`].
     pub fn right(&self) -> Option<&R> {
         match self {
-            Left(_) => None,
-            Right(r) => Some(r),
+            Self::Left(_) => None,
+            Self::Right(r) => Some(r),
         }
     }
 
@@ -91,8 +90,8 @@ impl<L, R> Or<L, R> {
     /// [`Right`].
     pub fn into_left(self) -> Option<L> {
         match self {
-            Left(l) => Some(l),
-            Right(_) => None,
+            Self::Left(l) => Some(l),
+            Self::Right(_) => None,
         }
     }
 
@@ -100,8 +99,8 @@ impl<L, R> Or<L, R> {
     /// [`Left`].
     pub fn into_right(self) -> Option<R> {
         match self {
-            Left(_) => None,
-            Right(r) => Some(r),
+            Self::Left(_) => None,
+            Self::Right(r) => Some(r),
         }
     }
 
@@ -112,8 +111,8 @@ impl<L, R> Or<L, R> {
     /// Panics if this value is [`Right`].
     pub fn unwrap_left(self) -> L {
         match self {
-            Left(l) => l,
-            Right(_) => panic!("called unwrap_left on a Right"),
+            Self::Left(l) => l,
+            Self::Right(_) => panic!("called unwrap_left on a Right"),
         }
     }
 
@@ -124,8 +123,8 @@ impl<L, R> Or<L, R> {
     /// Panics if this value is [`Left`].
     pub fn unwrap_right(self) -> R {
         match self {
-            Left(_) => panic!("called unwrap_right on a Left"),
-            Right(r) => r,
+            Self::Left(_) => panic!("called unwrap_right on a Left"),
+            Self::Right(r) => r,
         }
     }
 
@@ -134,8 +133,8 @@ impl<L, R> Or<L, R> {
     /// If this value is [`Right`], it is returned unchanged.
     pub fn map_left<M>(self, f: impl FnOnce(L) -> M) -> Or<M, R> {
         match self {
-            Left(l) => Left(f(l)),
-            Right(r) => Right(r),
+            Self::Left(l) => Or::Left(f(l)),
+            Self::Right(r) => Or::Right(r),
         }
     }
 
@@ -144,8 +143,8 @@ impl<L, R> Or<L, R> {
     /// If this value is [`Left`], it is returned unchanged.
     pub fn map_right<M>(self, f: impl FnOnce(R) -> M) -> Or<L, M> {
         match self {
-            Left(l) => Left(l),
-            Right(r) => Right(f(r)),
+            Self::Left(l) => Or::Left(l),
+            Self::Right(r) => Or::Right(f(r)),
         }
     }
 
@@ -161,8 +160,8 @@ impl<L, R> Or<L, R> {
     /// this value is [`Right`].
     pub fn left_map_or<T>(self, default: T, f: impl FnOnce(L) -> T) -> T {
         match self {
-            Left(l) => f(l),
-            Right(_) => default,
+            Self::Left(l) => f(l),
+            Self::Right(_) => default,
         }
     }
 
@@ -170,8 +169,8 @@ impl<L, R> Or<L, R> {
     /// this value is [`Left`].
     pub fn right_map_or<T>(self, default: T, f: impl FnOnce(R) -> T) -> T {
         match self {
-            Left(_) => default,
-            Right(r) => f(r),
+            Self::Left(_) => default,
+            Self::Right(r) => f(r),
         }
     }
 
@@ -181,8 +180,8 @@ impl<L, R> Or<L, R> {
     /// The default function is evaluated only when needed.
     pub fn left_map_or_else<T>(self, default: impl FnOnce() -> T, f: impl FnOnce(L) -> T) -> T {
         match self {
-            Left(l) => f(l),
-            Right(_) => default(),
+            Self::Left(l) => f(l),
+            Self::Right(_) => default(),
         }
     }
 
@@ -192,8 +191,8 @@ impl<L, R> Or<L, R> {
     /// The default function is evaluated only when needed.
     pub fn right_map_or_else<T>(self, default: impl FnOnce() -> T, f: impl FnOnce(R) -> T) -> T {
         match self {
-            Left(_) => default(),
-            Right(r) => f(r),
+            Self::Left(_) => default(),
+            Self::Right(r) => f(r),
         }
     }
 
@@ -203,8 +202,8 @@ impl<L, R> Or<L, R> {
     /// [`Right`] value becomes [`Left`].
     pub fn flip(self) -> Or<R, L> {
         match self {
-            Left(l) => Right(l),
-            Right(r) => Left(r),
+            Self::Left(l) => Or::Right(l),
+            Self::Right(r) => Or::Left(r),
         }
     }
 }
@@ -217,8 +216,8 @@ impl<L, R> Or<L, R> {
 impl<L, R> From<Or<L, R>> for Result<L, R> {
     fn from(value: Or<L, R>) -> Self {
         match value {
-            Left(l) => Ok(l),
-            Right(r) => Err(r),
+            Or::Left(l) => Ok(l),
+            Or::Right(r) => Err(r),
         }
     }
 }
@@ -242,8 +241,8 @@ impl<L, R> From<Or<L, R>> for Option<L> {
 impl<L, R> From<Result<L, R>> for Or<L, R> {
     fn from(value: Result<L, R>) -> Self {
         match value {
-            Ok(l) => Left(l),
-            Err(r) => Right(r),
+            Ok(l) => Or::Left(l),
+            Err(r) => Or::Right(r),
         }
     }
 }
@@ -256,8 +255,8 @@ impl<L, R> From<Result<L, R>> for Or<L, R> {
 impl<L, R: Default> From<Option<L>> for Or<L, R> {
     fn from(value: Option<L>) -> Self {
         match value {
-            Some(l) => Left(l),
-            None => Right(R::default()),
+            Some(l) => Or::Left(l),
+            None => Or::Right(R::default()),
         }
     }
 }
@@ -296,17 +295,17 @@ impl<L: QueryData, R: QueryData> QueryData for Or<L, R> {
 
     fn fetch(state: Self::State<'_>, slot: usize) -> Self::Item<'_> {
         if L::matches(state.0, slot) {
-            Left(L::fetch(state.0, slot))
+            Or::Left(L::fetch(state.0, slot))
         } else {
-            Right(R::fetch(state.1, slot))
+            Or::Right(R::fetch(state.1, slot))
         }
     }
 
     fn fetch_part(state: Self::State<'_>, slot: usize) -> Self::Part<'_> {
         if L::matches(state.0, slot) {
-            Left(L::fetch_part(state.0, slot))
+            Or::Left(L::fetch_part(state.0, slot))
         } else {
-            Right(R::fetch_part(state.1, slot))
+            Or::Right(R::fetch_part(state.1, slot))
         }
     }
 
@@ -314,9 +313,9 @@ impl<L: QueryData, R: QueryData> QueryData for Or<L, R> {
         let state = (L::state(world), R::state(world));
 
         if L::matches(state.0, slot) {
-            Left(L::fetch_owned(world, slot))
+            Or::Left(L::fetch_owned(world, slot))
         } else {
-            Right(R::fetch_owned(world, slot))
+            Or::Right(R::fetch_owned(world, slot))
         }
     }
 }
@@ -330,9 +329,9 @@ where
 
     fn fetch_mut(state: Self::State<'_>, slot: usize) -> Self::ItemMut<'_> {
         if L::matches(state.0, slot) {
-            Left(L::fetch_part(state.0, slot))
+            Or::Left(L::fetch_part(state.0, slot))
         } else {
-            Right(R::fetch_part(state.1, slot))
+            Or::Right(R::fetch_part(state.1, slot))
         }
     }
 }

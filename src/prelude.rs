@@ -44,8 +44,6 @@ pub use crate::resource::time::Time;
 // Systems and their parameters.
 pub use crate::system::param::commands::{ChildBuilder, Commands, EntityCommands};
 pub use crate::system::param::query::Query;
-#[cfg(feature = "or_data")]
-pub use crate::system::param::query::or::{Left, Right};
 pub use crate::system::param::query::or::{Or, Xor};
 pub use crate::system::param::query::filter::{With, Without};
 pub use crate::system::param::res::{Res, ResMut};
