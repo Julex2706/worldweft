@@ -791,7 +791,7 @@ const PATH_TO_BUTTONS: [Direction; 22] = [
 
 const ROOM_ROW_LENGTH: usize = 4;
 
-const ROOM_NUMBER: usize = 5;
+const ROOM_NUMBER: usize = 8;
 
 const KONAMI_INTERVAL: Duration = Duration::from_millis(200);
 

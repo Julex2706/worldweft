@@ -369,6 +369,10 @@ pub enum Xor<L, R> {
 /// ```
 /// # use worldweft::prelude::*;
 ///
+/// # struct Position;
+/// # struct Velocity;
+/// # make_component!(Position, Velocity);
+///
 /// // Matches entities with `Position` but without `Velocity`, or vice versa.
 /// type Filter = Xor<With<Position>, With<Velocity>>;
 /// ```

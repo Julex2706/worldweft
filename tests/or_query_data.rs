@@ -21,16 +21,16 @@ fn or_data_matches_either_branch_and_prefers_left_on_overlap() {
         assert!(query.get(neither).is_none());
 
         match query.get(red_only).unwrap().1 {
-            Left(red) => assert_eq!(red.0, 1),
-            Right(_) => panic!("red-only entity should select the left branch"),
+           Or::Left(red) => assert_eq!(red.0, 1),
+           Or::Right(_) => panic!("red-only entity should select the left branch"),
         }
         match query.get(blue_only).unwrap().1 {
-            Left(_) => panic!("blue-only entity should select the right branch"),
-            Right(blue) => assert_eq!(blue.0, 2),
+           Or::Left(_) => panic!("blue-only entity should select the right branch"),
+           Or::Right(blue) => assert_eq!(blue.0, 2),
         }
         match query.get(both).unwrap().1 {
-            Left(red) => assert_eq!(red.0, 3),
-            Right(_) => panic!("left branch must take precedence when both match"),
+           Or::Left(red) => assert_eq!(red.0, 3),
+           Or::Right(_) => panic!("left branch must take precedence when both match"),
         }
     });
 
@@ -62,8 +62,8 @@ fn mutable_or_data_updates_the_selected_branch() {
     app.add_system(|mut query: Query<Or<&mut Red, &mut Blue>>| {
         for value in query.iter_mut() {
             match value {
-                Left(mut red) => red.0 *= 2,
-                Right(mut blue) => blue.0 *= 3,
+               Or::Left(mut red) => red.0 *= 2,
+               Or::Right(mut blue) => blue.0 *= 3,
             }
         }
     });
@@ -81,12 +81,12 @@ fn mutable_or_data_get_mut_updates_the_requested_entity() {
 
     app.add_system(move |mut query: Query<Or<&mut Red, &mut Blue>>| {
         match query.get_mut(red).unwrap() {
-            Left(mut red) => red.0 += 1,
-            Right(_) => panic!("expected the red branch"),
+           Or::Left(mut red) => red.0 += 1,
+           Or::Right(_) => panic!("expected the red branch"),
         }
         match query.get_mut(blue).unwrap() {
-            Left(_) => panic!("expected the blue branch"),
-            Right(mut blue) => blue.0 += 2,
+           Or::Left(_) => panic!("expected the blue branch"),
+           Or::Right(mut blue) => blue.0 += 2,
         }
     });
 
@@ -118,8 +118,8 @@ fn single_can_fetch_the_right_or_data_branch_mutably() {
 
     app.add_system(
         |single: Single<Or<&mut Red, &mut Blue>>| match single.into_inner() {
-            Left(_) => panic!("expected the right branch"),
-            Right(mut blue) => blue.0 += 1,
+           Or::Left(_) => panic!("expected the right branch"),
+           Or::Right(mut blue) => blue.0 += 1,
         },
     );
 
