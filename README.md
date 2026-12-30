@@ -497,7 +497,7 @@ The system panics if zero or more than one entity matches.
 
 ## Deferred commands
 
-Systems run concurrently through shared world access, so structural changes are queued and applied after all systems finish.
+Systems execute sequentially in registration order, and structural changes are queued until all systems finish.
 
 ```rust
 use worldweft::prelude::*;
