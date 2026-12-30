@@ -1,554 +1,809 @@
+use std::collections::{HashSet, VecDeque};
+use std::fmt;
+use std::io::{self, Write};
+use std::iter::Iterator;
+use std::time::Duration;
 use worldweft::prelude::*;
 
-// ─────────────────────────── Components ───────────────────────────
+// --- RoomNumber ---
 
-struct Name(&'static str);
-struct Description(&'static str);
+#[derive(Copy, Clone, Eq, PartialEq)]
+struct Room(usize);
+make_component!(Room);
 
-struct Player {
-    workshop_unlocked: bool,
+// --- Position ---
+
+#[derive(Copy, Clone)]
+struct Position {
+    x: usize,
+    y: usize,
 }
-
-struct Keeper;
-struct Fixture;
-struct Talkable;
-struct Interactable;
-struct Collectible;
-
-struct Oil;
-struct Lens;
-
-struct Beacon {
-    lit: bool,
-}
-
-make_component!(
-    Name,
-    Description,
-    Player,
-    Keeper,
-    Fixture,
-    Talkable,
-    Interactable,
-    Collectible,
-    Oil,
-    Lens,
-    Beacon,
-);
-
-// ─────────────────────────── Resources ────────────────────────────
-
-struct SceneEntities {
-    player: Entity,
-}
-
-struct Storm {
-    remaining: f32,
-    warned: bool,
-}
-
-make_resource!(SceneEntities, Storm);
-
-// ───────────────────────────── Events ─────────────────────────────
-
-enum Action {
-    Look,
-    Talk,
-    TakeOil,
-    TakeLens,
-    Ignite,
-    Inventory,
-    Quit,
-}
-
-make_event!(Action);
-
-// ─────────────────────────── Query types ──────────────────────────
-
-// Either a person or a fixture, with an optional description.
-//
-// The query also selects entities that are either talkable or
-// interactable.
-
-type SceneQuery<'w> = Query<
-    (
-        Entity,
-        &'w Name,
-        Option<&'w Keeper>,
-        Option<&'w Fixture>,
-        Option<&'w Description>,
-    ),
-    Or<With<Talkable>, With<Interactable>>,
->;
-
-// Items that have been removed from the interactable world and
-// moved into the player's hierarchy.
-
-type InventoryQuery<'w> = Query<
-    (&'w ChildOf, Option<&'w Oil>, Option<&'w Lens>),
-    (With<Collectible>, Without<Interactable>),
->;
-
-// ───────────────────────────── Plugins ────────────────────────────
-
-struct ScenePlugin;
-
-impl Plugin for ScenePlugin {
-    fn build(&self, app: &mut App) {
-        app.add_startup(setup_scene);
+make_component!(Position);
+impl Position {
+    fn new(x: usize, y: usize) -> Self {
+        Self { x, y }
     }
 }
+
+// --- Directions ---
+
+#[derive(Copy, Clone, Eq, PartialEq)]
+enum Direction {
+    Up,
+    Down,
+    Left,
+    Right,
+}
+use Direction::*;
+impl Direction {
+    fn to_vec(self) -> (isize, isize) {
+        match self {
+            Up => (0, -1),
+            Down => (0, 1),
+            Left => (-1, 0),
+            Right => (1, 0),
+        }
+    }
+
+    fn turn_clockwise(self) -> Self {
+        match self {
+            Up => Right,
+            Down => Left,
+            Left => Up,
+            Right => Down,
+        }
+    }
+
+    fn turn_clockwise_times(mut self, amount: usize) -> Self {
+        for _ in 0..amount % 4 {
+            self = self.turn_clockwise();
+        }
+        self
+    }
+
+    fn turn(self, direction: Direction) -> Self {
+        self.turn_clockwise_times(match direction {
+            Up => 0,
+            Down => 2,
+            Left => 3,
+            Right => 1,
+        })
+    }
+}
+
+impl fmt::Display for Direction {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let text = match self {
+            Up => "^",
+            Down => "v",
+            Left => "<",
+            Right => ">",
+        };
+
+        write!(f, "{text}")
+    }
+}
+
+// --- Objects ---
+
+struct Player {
+    direction: Direction,
+}
+impl Player {
+    fn new(direction: Direction) -> Self {
+        Self { direction }
+    }
+}
+
+struct Wall;
+
+struct Goal;
+
+make_component!(Player, Wall, Goal);
+
+// --- Buttons ---
+
+#[derive(Copy, Clone)]
+struct Button {
+    direction: Direction,
+    next_room: Room,
+}
+make_component!(Button);
+impl Button {
+    fn new(direction: Direction, next: usize) -> Self {
+        Self {
+            direction,
+            next_room: Room(next),
+        }
+    }
+}
+
+// --- Resources ---
+
+#[derive(Copy, Clone, Eq, PartialEq)]
+enum GameState {
+    Playing,
+    Won,
+    Waiting,
+}
+
+struct NumberOfRooms(usize);
+
+#[derive(Default)]
+struct Konami {
+    enabled: bool,
+    wanted: Vec<Key>,
+    current: Vec<Key>,
+
+    nest_index: usize,
+    nest_path: Vec<Direction>,
+    nest_path_index: usize,
+
+    timer: Duration,
+
+    last_pressed: VecDeque<Direction>,
+}
+impl Konami {
+    fn new(wanted: Vec<Key>) -> Konami {
+        Self {
+            wanted,
+            ..Default::default()
+        }
+    }
+
+    /// # Panics
+    ///
+    /// Panics if already full.
+    fn get_next(&self) -> Key {
+        self.wanted[self.current.len()]
+    }
+
+    fn reset(&mut self) {
+        *self = Self {
+            wanted: std::mem::take(&mut self.wanted),
+            ..Default::default()
+        };
+    }
+}
+
+make_resource!(GameState, NumberOfRooms, Konami);
+
+// --- Events ---
+
+#[derive(Copy, Clone)]
+struct ButtonPressed {
+    direction: Direction,
+    next_room: Room,
+}
+make_event!(ButtonPressed);
+impl ButtonPressed {
+    fn new(direction: Direction, next: usize) -> Self {
+        Self {
+            direction,
+            next_room: Room(next),
+        }
+    }
+}
+
+struct GoalReached;
+struct PlayerMoved;
+struct QueueRedraw;
+
+struct QueueRestart;
+make_event!(GoalReached, PlayerMoved, QueueRedraw, QueueRestart);
+
+// --- Stdout Helpers ---
+
+fn clear_screen() -> io::Result<()> {
+    print!("\x1B[3J\x1B[2J\x1B[H");
+    io::stdout().flush()
+}
+
+#[derive(Copy, Clone, Eq, PartialEq)]
+struct Color(u8, u8, u8);
+
+impl Color {
+    const PALETTE: [Self; 16] = [
+        Self(255, 0, 77),    // Red
+        Self(255, 119, 168), // Pink
+        Self(255, 163, 0),   // Orange
+        Self(255, 236, 39),  // Yellow
+        Self(0, 228, 54),    // Green
+        Self(0, 135, 81),    // Dark green
+        Self(41, 173, 255),  // Blue
+        Self(126, 37, 83),   // Purple
+        Self(194, 195, 199), // Light gray
+        Self(0, 135, 135),   // Teal
+        Self(131, 118, 156), // Lavender
+        Self(171, 82, 54),   // Brown
+        Self(255, 204, 170), // Peach
+        Self(29, 43, 83),    // Dark blue
+        Self(95, 87, 79),    // Dark gray
+        Self(255, 241, 232), // White
+    ];
+
+    fn of(num: usize) -> Self {
+        Self::PALETTE[num % 16]
+    }
+
+    fn player_of(num: usize) -> Self {
+        Self::PALETTE[(num + 8) % 16]
+    }
+
+    fn draw_str(self, text: &str) {
+        print!("\x1B[38;2;{};{};{}m", self.0, self.1, self.2);
+        print!("{text}");
+        print!("\x1B[0m");
+    }
+}
+
+// --- Get colors ---
+
+impl Room {
+    fn get_color(self) -> Color {
+        Color::of(self.0)
+    }
+
+    fn get_player_color(self) -> Color {
+        Color::player_of(self.0)
+    }
+}
+impl Button {
+    fn get_to_room_color(self) -> Color {
+        self.next_room.get_color()
+    }
+}
+
+// --- Characters ---
+
+struct Characters;
+impl Characters {
+    fn get_floor() -> char {
+        CHARACTERS.0
+    }
+    fn get_wall() -> char {
+        CHARACTERS.1
+    }
+    fn get_player(direction: Direction) -> char {
+        let player = CHARACTERS.2;
+        player[direction as usize]
+    }
+    fn get_button(direction: Direction) -> char {
+        let button = CHARACTERS.3;
+        button[direction as usize]
+    }
+    fn get_goal() -> char {
+        CHARACTERS.4
+    }
+}
+
+impl Wall {
+    fn get_char() -> char {
+        Characters::get_wall()
+    }
+}
+impl Player {
+    fn get_char(&self) -> char {
+        Characters::get_player(self.direction)
+    }
+}
+impl Button {
+    fn get_char(&self) -> char {
+        Characters::get_button(self.direction)
+    }
+}
+impl Goal {
+    fn get_char() -> char {
+        Characters::get_goal()
+    }
+}
+
+// --- Startup ---
+
+struct StartupPlugin<const NUMBER_OF_ROOMS: usize>;
+
+impl<const N: usize> StartupPlugin<N> {
+    fn spawn_in_room<C: Component>(
+        number: usize,
+        world: &mut World,
+        x: usize,
+        y: usize,
+        component: C,
+    ) {
+        world
+            .spawn()
+            .insert(Position::new(x, y))
+            .insert(component)
+            .insert(Room(number));
+    }
+
+    fn make_room(number: usize, world: &mut World, has_buttons: bool, has_goal: bool) {
+        for (y, line) in ROOM.lines().enumerate() {
+            for (x, char) in line.chars().enumerate() {
+                match char {
+                    '.' => {}
+                    '#' => Self::spawn_in_room(number, world, x, y, Wall),
+                    '@' => Self::spawn_in_room(number, world, x, y, Player::new(Up)),
+                    '^' => {
+                        if has_buttons {
+                            Self::spawn_in_room(number, world, x, y, Button::new(Up, number + 1));
+                        }
+                    }
+                    'v' => {
+                        if has_buttons {
+                            Self::spawn_in_room(number, world, x, y, Button::new(Down, number + 1));
+                        }
+                    }
+                    '<' => {
+                        if has_buttons {
+                            Self::spawn_in_room(number, world, x, y, Button::new(Left, number + 1));
+                        }
+                    }
+                    '>' => {
+                        if has_buttons {
+                            Self::spawn_in_room(
+                                number,
+                                world,
+                                x,
+                                y,
+                                Button::new(Right, number + 1),
+                            );
+                        }
+                    }
+                    '*' => {
+                        if has_goal {
+                            Self::spawn_in_room(number, world, x, y, Goal);
+                        }
+                    }
+                    other => panic!("`{other}` is not a valid room character"),
+                }
+            }
+        }
+    }
+
+    fn startup(world: &mut World) {
+        assert!(N > 0, "The game must have at least one room.");
+
+        world.insert_resource(NumberOfRooms(N));
+        for i in 0..N - 1 {
+            Self::make_room(i, world, true, false);
+        }
+        Self::make_room(N - 1, world, false, true);
+    }
+
+    fn restart(
+        mut events: ResMut<Events>,
+        mut players: Query<(&mut Player, &mut Position)>,
+        mut state: ResMut<GameState>,
+    ) {
+        if !events.has::<QueueRestart>() {
+            return;
+        }
+
+        let player_pos = ROOM
+            .lines()
+            .enumerate()
+            .find_map(|(y, line)| {
+                line.chars()
+                    .enumerate()
+                    .find(|(_, char)| *char == '@')
+                    .map(|(x, _)| Position::new(x, y))
+            })
+            .expect("player is available");
+
+        for (mut player, mut position) in players.iter_mut() {
+            player.direction = Up;
+            *position = player_pos;
+        }
+
+        *state = GameState::Playing;
+
+        events.send(QueueRedraw);
+    }
+}
+
+impl<const N: usize> Plugin for StartupPlugin<N> {
+    fn build(&self, app: &mut App) {
+        app.insert_resource(GameState::Playing)
+            .add_startup(Self::startup)
+            .add_system(Self::restart);
+    }
+}
+
+// --- Rendering ---
+
+struct RenderPlugin;
+
+impl RenderPlugin {
+    fn render(
+        number_of_rooms: Res<NumberOfRooms>,
+        walls: Query<(&Position, &Room), With<Wall>>,
+        goals: Query<(&Position, &Room), With<Goal>>,
+        players: Query<(&Position, &Room, &Player)>,
+        buttons: Query<(&Position, &Room, &Button)>,
+        events: Res<Events>,
+        konami: Res<Konami>,
+    ) {
+        if !events.has::<QueueRedraw>() {
+            return;
+        }
+
+        match clear_screen() {
+            Ok(()) => {}
+            Err(error) => eprintln!("Failed to clear screen: {error}"),
+        }
+
+        let room_height = ROOM.lines().count();
+        let room_width = ROOM.lines().next().unwrap().chars().count();
+
+        let mut rooms = (0..number_of_rooms.0)
+            .map(|i| vec![vec![(Characters::get_floor(), Color::of(i)); room_width]; room_height])
+            .collect::<Vec<_>>();
+        for (position, room_number) in walls.iter() {
+            rooms[room_number.0][position.y][position.x] =
+                (Wall::get_char(), room_number.get_color());
+        }
+        for (position, room_number) in goals.iter() {
+            rooms[room_number.0][position.y][position.x] =
+                (Goal::get_char(), room_number.get_color());
+        }
+        for (position, room_number, button) in buttons.iter() {
+            rooms[room_number.0][position.y][position.x] =
+                (button.get_char(), button.get_to_room_color());
+        }
+        for (position, room_number, player) in players.iter() {
+            rooms[room_number.0][position.y][position.x] =
+                (player.get_char(), room_number.get_player_color());
+        }
+
+        for room_row in rooms.chunks(ROOM_ROW_LENGTH) {
+            for y in 0..room_height {
+                for room in room_row {
+                    for x in 0..room_width {
+                        let (character, color) = room[y][x];
+                        color.draw_str(&character.to_string());
+                    }
+                    print!("  ");
+                }
+                println!();
+            }
+            println!();
+        }
+
+        if konami.enabled {
+            for direction in &konami.last_pressed {
+                Color::PALETTE[12].draw_str(&format!("{direction} "));
+            }
+            println!();
+        }
+    }
+
+    fn print_win_message(konami: Res<Konami>, game_state: Res<GameState>, events: Res<Events>) {
+        if *game_state != GameState::Won || !events.has::<GoalReached>() {
+            return;
+        }
+
+        if konami.enabled {
+            println!("This is how to beat it, good luck!");
+        } else {
+            println!("You WON!");
+        }
+        println!();
+        println!("Press Q to exit or R to restart.");
+    }
+}
+
+impl Plugin for RenderPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_system(Self::render)
+            .add_system(Self::print_win_message);
+        app.world_mut()
+            .get_resource_mut::<Events>()
+            .unwrap()
+            .send(QueueRedraw);
+    }
+}
+
+// --- Input ---
 
 struct InputPlugin;
 
+impl InputPlugin {
+    fn input(
+        state: Res<GameState>,
+        input: Res<Input>,
+        mut events: ResMut<Events>,
+        mut exit: ResMut<Exit>,
+        mut konami: ResMut<Konami>,
+    ) {
+        if input.just_pressed(Key::Char('q')) {
+            exit.request();
+        }
+
+        if input.just_pressed(Key::Char('r')) {
+            konami.reset();
+            events.send(QueueRestart);
+        }
+
+        if konami.enabled || *state != GameState::Playing || events.has::<PlayerMoved>() {
+            return;
+        }
+
+        if input.just_pressed(Key::Up) || input.just_pressed(Key::Char('w')) {
+            events.send(ButtonPressed::new(Up, 0));
+        }
+        if input.just_pressed(Key::Down) || input.just_pressed(Key::Char('s')) {
+            events.send(ButtonPressed::new(Down, 0));
+        }
+        if input.just_pressed(Key::Left) || input.just_pressed(Key::Char('a')) {
+            events.send(ButtonPressed::new(Left, 0));
+        }
+        if input.just_pressed(Key::Right) || input.just_pressed(Key::Char('d')) {
+            events.send(ButtonPressed::new(Right, 0));
+        }
+    }
+}
+
 impl Plugin for InputPlugin {
     fn build(&self, app: &mut App) {
-        app.add_system(capture_input);
+        app.add_system(Self::input);
     }
 }
 
-struct GamePlugin;
+// --- Logic ---
 
-impl Plugin for GamePlugin {
+struct LogicPlugin;
+
+impl LogicPlugin {
+    fn move_player(
+        mut state: ResMut<GameState>,
+        mut players: Query<(&mut Player, &Room, &mut Position)>,
+        walls: Query<(&Position, &Room), (With<Wall>, Without<Player>)>,
+        buttons: Query<(&Position, &Room, &Button), Without<Player>>,
+        goal: Single<(&Position, &Room), (With<Goal>, Without<Player>)>,
+        mut events: ResMut<Events>,
+    ) {
+        if *state == GameState::Won {
+            return;
+        }
+
+        let button_pressed: Vec<_> = events.read::<ButtonPressed>().copied().collect();
+
+        let mut seen = HashSet::new();
+
+        let (goal_position, goal_room) = goal.into_inner();
+
+        for ButtonPressed {
+            direction,
+            next_room,
+        } in button_pressed
+        {
+            if !seen.insert(next_room.0) {
+                continue;
+            }
+
+            for (mut player, room, mut position) in players.iter_mut() {
+                if next_room != *room {
+                    continue;
+                }
+
+                match direction {
+                    Up | Down => {
+                        let (dx, dy) = player.direction.to_vec();
+                        let sign = if direction == Up { 1 } else { -1 };
+
+                        let x = position.x as isize + dx * sign;
+                        let y = position.y as isize + dy * sign;
+
+                        if x < 0 || y < 0 {
+                            continue;
+                        }
+
+                        let x = x as usize;
+                        let y = y as usize;
+
+                        let blocked = walls.iter().any(|(wall_position, wall_room)| {
+                            *wall_room == *room && wall_position.x == x && wall_position.y == y
+                        });
+
+                        if !blocked {
+                            position.x = x;
+                            position.y = y;
+
+                            if let Some((_, _, button)) =
+                                buttons.iter().find(|(button_position, button_room, _)| {
+                                    **button_room == *room
+                                        && button_position.x == x
+                                        && button_position.y == y
+                                })
+                            {
+                                events.send(ButtonPressed {
+                                    direction: button.direction,
+                                    next_room: button.next_room,
+                                })
+                            }
+
+                            if *goal_room == *room && goal_position.x == x && goal_position.y == y {
+                                events.send(GoalReached);
+                                *state = GameState::Won;
+                            }
+                        }
+                    }
+                    turn => {
+                        player.direction = player.direction.turn(turn);
+                    }
+                }
+            }
+        }
+
+        if seen.len() > 0 {
+            if *state != GameState::Won {
+                *state = GameState::Waiting;
+            }
+
+            events.send(PlayerMoved);
+            events.send(QueueRedraw);
+        }
+    }
+
+    fn wait(mut state: ResMut<GameState>, events: Res<Events>) {
+        if *state != GameState::Waiting || events.has::<PlayerMoved>() {
+            return;
+        }
+
+        *state = GameState::Playing
+    }
+}
+
+impl Plugin for LogicPlugin {
     fn build(&self, app: &mut App) {
-        app.add_system(process_actions);
-        app.add_system(show_inventory);
-        app.add_system(advance_storm);
+        app.add_system(Self::move_player).add_system(Self::wait);
     }
 }
 
-// ─────────────────────────── Scene setup ──────────────────────────
+// --- Konami ---
 
-fn setup_scene(world: &mut World) {
-    let mut player_id = None;
+struct KonamiPlugin;
 
-    world
-        .spawn()
-        .insert(Name("The Last Light"))
-        .with_children(|site| {
-            site.spawn()
-                .insert(Name("Entry hall"))
-                .with_children(|hall| {
-                    // The player.
+impl KonamiPlugin {
+    fn get_code(mut konami: ResMut<Konami>, input: Res<Input>, mut events: ResMut<Events>) {
+        if konami.enabled
+            || konami.current.len() == konami.wanted.len()
+            || !input.any_just_pressed()
+        {
+            return;
+        }
 
-                    player_id = Some(
-                        hall.spawn()
-                            .insert(Name("You"))
-                            .insert(Player {
-                                workshop_unlocked: false,
-                            })
-                            .id(),
-                    );
+        let next = konami.get_next();
 
-                    // The lighthouse keeper.
-
-                    hall.spawn()
-                        .insert(Name("The keeper"))
-                        .insert(Keeper)
-                        .insert(Talkable)
-                        .insert(Description("An old keeper watching over the lighthouse."));
-
-                    // The workshop and its contents.
-
-                    hall.spawn()
-                        .insert(Name("Workshop"))
-                        .with_children(|workshop| {
-                            workshop
-                                .spawn()
-                                .insert(Name("Lamp oil"))
-                                .insert(Fixture)
-                                .insert(Oil)
-                                .insert(Collectible)
-                                .insert(Interactable)
-                                .insert(Description("A flask of oil for the beacon."));
-
-                            workshop
-                                .spawn()
-                                .insert(Name("Fresnel lens"))
-                                .insert(Fixture)
-                                .insert(Lens)
-                                .insert(Collectible)
-                                .insert(Interactable)
-                                .insert(Description("A heavy glass lens, carefully wrapped."));
-                        });
-
-                    // The beacon has deliberately no Description.
-
-                    hall.spawn()
-                        .insert(Name("Beacon lamp"))
-                        .insert(Fixture)
-                        .insert(Beacon { lit: false })
-                        .insert(Interactable);
-                });
-        });
-
-    world.insert_resource(SceneEntities {
-        player: player_id.expect("the scene must contain a player"),
-    });
-
-    world.insert_resource(Storm {
-        remaining: 180.0,
-        warned: false,
-    });
-
-    println!();
-    println!("══════════════════════════════════════");
-    println!("             THE LAST LIGHT");
-    println!("══════════════════════════════════════");
-    println!();
-    println!("A storm is approaching the coast.");
-    println!("The lighthouse beacon has gone dark.");
-    println!("You must restore it before the storm arrives.");
-    println!();
-    println!("  [1] Talk to the keeper");
-    println!("  [2] Take the lamp oil");
-    println!("  [3] Take the Fresnel lens");
-    println!("  [4] Light the beacon");
-    println!("  [I] Check inventory");
-    println!("  [L] Look around");
-    println!("  [Q] Quit");
-    println!();
-}
-
-// ─────────────────────────── Input system ─────────────────────────
-
-// Convert keyboard input into typed game events.
-//
-// These events are processed by the other systems during the
-// following application update.
-
-fn capture_input(input: Res<Input>, mut events: ResMut<Events>) {
-    if input.just_pressed(Key::Char('1')) {
-        events.send(Action::Talk);
-    }
-
-    if input.just_pressed(Key::Char('2')) {
-        events.send(Action::TakeOil);
-    }
-
-    if input.just_pressed(Key::Char('3')) {
-        events.send(Action::TakeLens);
-    }
-
-    if input.just_pressed(Key::Char('4')) {
-        events.send(Action::Ignite);
-    }
-
-    if input.just_pressed(Key::Char('i')) {
-        events.send(Action::Inventory);
-    }
-
-    if input.just_pressed(Key::Char('l')) {
-        events.send(Action::Look);
-    }
-
-    if input.just_pressed(Key::Char('q')) {
-        events.send(Action::Quit);
-    }
-}
-
-// ─────────────────────────── Query helpers ────────────────────────
-
-fn find_fixture(objects: &SceneQuery, wanted: &str) -> Option<Entity> {
-    objects.iter().find_map(|(entity, name, _, fixture, _)| {
-        if name.0 == wanted && fixture.is_some() {
-            Some(entity)
+        if input.just_pressed(next) {
+            konami.current.push(next);
         } else {
-            None
+            konami.current.clear();
+            return;
         }
-    })
-}
 
-fn carries_oil(items: &InventoryQuery, player: Entity) -> bool {
-    items
-        .iter()
-        .any(|(parent, oil, _)| parent.parent == player && oil.is_some())
-}
-
-fn carries_lens(items: &InventoryQuery, player: Entity) -> bool {
-    items
-        .iter()
-        .any(|(parent, _, lens)| parent.parent == player && lens.is_some())
-}
-
-fn look_around(objects: &SceneQuery) {
-    let mut entries = objects
-        .iter()
-        .map(|(_, name, keeper, fixture, description)| {
-            let category = if keeper.is_some() {
-                "person"
-            } else if fixture.is_some() {
-                "fixture"
-            } else {
-                unreachable!("every scene entity must be a keeper or fixture")
-            };
-
-            let description = description
-                .map_or("There is nothing more to notice.", |description| {
-                    description.0
-                });
-
-            (name.0, category, description)
-        })
-        .collect::<Vec<_>>();
-
-    // Query iteration order is unspecified.
-    entries.sort_unstable_by_key(|entry| entry.0);
-
-    println!();
-    println!("You look around:");
-
-    for (name, category, description) in entries {
-        println!("  {name} ({category})");
-        println!("    {description}");
-    }
-
-    println!();
-}
-
-// ─────────────────────────── Gameplay system ──────────────────────
-
-fn process_actions(
-    events: Res<Events>,
-    scene: Res<SceneEntities>,
-    mut player: Single<&mut Player>,
-    mut beacon: Single<&mut Beacon>,
-    objects: SceneQuery,
-    items: InventoryQuery,
-    mut commands: Commands,
-    mut exit: ResMut<Exit>,
-) {
-    for action in events.read::<Action>() {
-        match action {
-            Action::Look => {
-                look_around(&objects);
-            }
-
-            Action::Talk => {
-                let keeper_present = objects.iter().any(|(_, _, keeper, _, _)| keeper.is_some());
-
-                if !keeper_present {
-                    println!("There is nobody here to talk to.");
-                    continue;
-                }
-
-                if player.workshop_unlocked {
-                    println!("The keeper has already given you the key.");
-                } else {
-                    player.workshop_unlocked = true;
-
-                    println!();
-                    println!("The keeper hands you a small brass key.");
-                    println!(
-                        "\"The oil and the lens are in the workshop. \
-                         You'll need both to restore the beacon.\""
-                    );
-                    println!();
-                }
-            }
-
-            Action::TakeOil => {
-                if !player.workshop_unlocked {
-                    println!("The workshop is locked. Talk to the keeper first.");
-                    continue;
-                }
-
-                if carries_oil(&items, scene.player) {
-                    println!("You already have the lamp oil.");
-                    continue;
-                }
-
-                if let Some(entity) = find_fixture(&objects, "Lamp oil") {
-                    // Reparent the oil to the player.
-                    //
-                    // The changes are deferred until all systems finish.
-
-                    commands
-                        .entity(entity)
-                        .remove::<Interactable>()
-                        .insert(ChildOf {
-                            parent: scene.player,
-                        });
-
-                    println!("You take the lamp oil.");
-                } else {
-                    println!("There is no lamp oil here.");
-                }
-            }
-
-            Action::TakeLens => {
-                if !player.workshop_unlocked {
-                    println!("The workshop is locked. Talk to the keeper first.");
-                    continue;
-                }
-
-                if carries_lens(&items, scene.player) {
-                    println!("You already have the Fresnel lens.");
-                    continue;
-                }
-
-                if let Some(entity) = find_fixture(&objects, "Fresnel lens") {
-                    commands
-                        .entity(entity)
-                        .remove::<Interactable>()
-                        .insert(ChildOf {
-                            parent: scene.player,
-                        });
-
-                    println!("You carefully take the Fresnel lens.");
-                } else {
-                    println!("There is no lens here.");
-                }
-            }
-
-            Action::Ignite => {
-                if beacon.lit {
-                    println!("The beacon is already burning.");
-                    continue;
-                }
-
-                let oil = carries_oil(&items, scene.player);
-                let lens = carries_lens(&items, scene.player);
-
-                match (oil, lens) {
-                    (false, false) => {
-                        println!("You need both lamp oil and the Fresnel lens.");
-                    }
-
-                    (false, true) => {
-                        println!("The beacon needs lamp oil before it can burn.");
-                    }
-
-                    (true, false) => {
-                        println!("The beacon needs its Fresnel lens.");
-                    }
-
-                    (true, true) => {
-                        beacon.lit = true;
-
-                        println!();
-                        println!("You fill the lamp and fit the lens.");
-                        println!("A brilliant light sweeps across the sea.");
-                        println!();
-                        println!("The lighthouse is restored!");
-                        println!("Ships can see the coast again.");
-                        println!();
-                        println!("             YOU WIN!");
-                        println!();
-
-                        exit.request();
-                    }
-                }
-            }
-
-            Action::Quit => {
-                println!();
-                println!("You leave the lighthouse behind.");
-                exit.request();
-            }
-
-            Action::Inventory => {
-                // Handled by show_inventory.
-            }
+        if konami.current.len() == konami.wanted.len() {
+            konami.reset();
+            konami.enabled = true;
+            konami.nest_path = PATH_TO_BUTTONS.to_vec();
+            events.send(QueueRestart);
         }
     }
-}
 
-// ───────────────────────── Inventory system ───────────────────────
+    fn nest_path(path: &[Direction]) -> Vec<Direction> {
+        let mut nested = Vec::new();
 
-fn show_inventory(
-    events: Res<Events>,
-    scene: Res<SceneEntities>,
-    player: Single<&Player>,
-    items: InventoryQuery,
-) {
-    for action in events.read::<Action>() {
-        if let Action::Inventory = action {
-            println!();
-            println!("Inventory");
-
-            println!(
-                "  Workshop key: {}",
-                if player.workshop_unlocked {
-                    "yes"
-                } else {
-                    "no"
-                }
-            );
-
-            let mut contents = items
-                .iter()
-                .filter_map(|(parent, oil, lens)| {
-                    if parent.parent != scene.player {
-                        return None;
-                    }
-
-                    if oil.is_some() {
-                        Some("Lamp oil")
-                    } else if lens.is_some() {
-                        Some("Fresnel lens")
-                    } else {
-                        None
-                    }
-                })
-                .collect::<Vec<_>>();
-
-            contents.sort_unstable();
-
-            if contents.is_empty() {
-                println!("  Items: empty");
-            } else {
-                println!("  Items:");
-
-                for item in contents {
-                    println!("    - {item}");
-                }
+        for direction in path {
+            match direction {
+                Up => nested.extend([Up, Down]),
+                Down => nested.extend([Down, Up]),
+                Left => nested.extend([Left, Up, Down, Right]),
+                Right => nested.extend([Right, Up, Down, Left]),
             }
-
-            println!();
         }
+
+        nested
+    }
+
+    fn run(
+        mut konami: ResMut<Konami>,
+        mut events: ResMut<Events>,
+        state: Res<GameState>,
+        time: Res<Time>,
+    ) {
+        if !konami.enabled || *state != GameState::Playing || events.has::<PlayerMoved>() {
+            return;
+        }
+
+        konami.timer += time.delta();
+
+        if konami.timer < KONAMI_INTERVAL {
+            return;
+        }
+
+        konami.timer = Duration::ZERO;
+
+        if konami.nest_path_index == konami.nest_path.len() {
+            konami.nest_index += 1;
+            konami.nest_path = Self::nest_path(&konami.nest_path);
+            konami.nest_path_index = 0;
+
+            return;
+        }
+
+        let direction = konami.nest_path[konami.nest_path_index];
+
+        konami.last_pressed.push_back(direction);
+
+        if konami.last_pressed.len() > MAX_KONAMI_HISTORY {
+            konami.last_pressed.pop_front();
+        }
+
+        events.send(ButtonPressed::new(direction, 0));
+        konami.nest_path_index += 1;
     }
 }
 
-// ─────────────────────────── Time system ──────────────────────────
-
-fn advance_storm(time: Res<Time>, mut storm: ResMut<Storm>, mut exit: ResMut<Exit>) {
-    if exit.requested() {
-        return;
-    }
-
-    storm.remaining = (storm.remaining - time.delta_seconds()).max(0.0);
-
-    if storm.remaining <= 30.0 && !storm.warned {
-        storm.warned = true;
-
-        println!();
-        println!("The storm is almost here!");
-        println!("You must hurry!");
-        println!();
-    }
-
-    if storm.remaining <= 0.0 {
-        println!();
-        println!("The storm reaches the coast.");
-        println!("The lighthouse remains dark.");
-        println!("             YOU LOSE!");
-        println!();
-
-        exit.request();
+impl Plugin for KonamiPlugin {
+    fn build(&self, app: &mut App) {
+        app.insert_resource(Konami::new(vec![
+            Key::Up,
+            Key::Up,
+            Key::Down,
+            Key::Down,
+            Key::Left,
+            Key::Right,
+            Key::Left,
+            Key::Right,
+            Key::Char('b'),
+            Key::Char('a'),
+            Key::Enter,
+        ]))
+        .add_system(Self::get_code)
+        .add_system(Self::run);
     }
 }
 
-// ───────────────────────────── Main ───────────────────────────────
+// --- Main ---
 
-fn main() {
-    let mut app = App::new();
+/// (floor, wall, [player_up, player_down, player_left, player_right],
+/// [button_up, button_down, button_left, button_right], goal)
+const CHARACTERS: (char, char, [char; 4], [char; 4], char) =
+    ('.', '#', ['^', 'v', '<', '>'], ['w', 'a', 's', 'd'], '*');
 
-    app.add_plugin(ScenePlugin);
-    app.add_plugin(InputPlugin);
-    app.add_plugin(GamePlugin);
+const ROOM: &'static str = "\
+#########
+#...^...#
+#..<*>..#
+#...v...#
+##.######
+#...#...#
+#...#.#.#
+#.....#@#
+#########";
 
-    if let Err(error) = app.run() {
-        eprintln!("Failed to run the game: {error}");
-    }
+/// Shows the path to the buttons, where you end up at the goal facing up.
+const PATH_TO_BUTTONS: [Direction; 22] = [
+    Up, Up, Left, Up, Up, Left, Up, Up, Right, Up, Up, Up, Right, Up, Up, Up, Up, Right, Up, Up,
+    Left, Up,
+];
+
+const ROOM_ROW_LENGTH: usize = 4;
+
+const ROOM_NUMBER: usize = 5;
+
+const KONAMI_INTERVAL: Duration = Duration::from_millis(200);
+
+const MAX_KONAMI_HISTORY: usize = 20;
+
+fn main() -> io::Result<()> {
+    App::new()
+        .set_frame_duration(Duration::from_millis(10))
+        .add_plugin(StartupPlugin::<ROOM_NUMBER>)
+        .add_plugin(InputPlugin)
+        .add_plugin(LogicPlugin)
+        .add_plugin(RenderPlugin)
+        .add_plugin(KonamiPlugin)
+        .run()
 }

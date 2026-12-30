@@ -152,17 +152,13 @@ impl QueryData for () {
 
 // --- Entity ---
 
-/// State for retrieving entity IDs.
-#[derive(Copy, Clone)]
-pub struct EntityQueryState<'w>(pub(crate) &'w [EntityData]);
-
 impl private::Sealed for Entity {}
 impl QueryData for Entity {
     type Item<'w> = Entity;
     type Part<'w> = Entity;
     type Owned = Entity;
     type Mutability = ReadOnly;
-    type State<'w> = EntityQueryState<'w>;
+    type State<'w> = &'w [EntityData];
 
     fn access(_: &mut Vec<(TypeId, bool)>) {}
 
@@ -171,7 +167,7 @@ impl QueryData for Entity {
     }
 
     fn state(world: &World) -> Self::State<'_> {
-        EntityQueryState(world.entity_slots())
+        world.entity_slots()
     }
 
     fn driver(_: Self::State<'_>) -> Option<&[usize]> {
@@ -183,11 +179,11 @@ impl QueryData for Entity {
     }
 
     fn fetch(state: Self::State<'_>, slot: usize) -> Self::Item<'_> {
-        state.0[slot].id
+        state[slot].id
     }
 
     fn fetch_part(state: Self::State<'_>, slot: usize) -> Self::Part<'_> {
-        state.0[slot].id
+        state[slot].id
     }
 
     fn fetch_owned(world: &Rc<World>, slot: usize) -> Self::Owned {
