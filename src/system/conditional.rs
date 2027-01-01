@@ -13,18 +13,16 @@
 //! ```
 //! use worldweft::prelude::*;
 //!
-//! # #[derive(Resource)]
-//! # struct MyResource;
-//! # #[derive(Event)]
+//! #[derive(Resource)]
+//! struct MyResource;
+//! #[derive(Event)]
 //! struct MyEvent;
 //!
 //! fn my_system() {}
 //!
 //! my_system.run_if()
 //!     .has_resource::<MyResource>()
-//!     .not(|condition| {
-//!         condition.event_sent::<MyEvent>();
-//!     });
+//!     .not(|condition| condition.event_sent::<MyEvent>());
 //! ```
 
 use super::{IntoSystem, System};
@@ -94,6 +92,8 @@ impl SystemCondition {
 ///
 /// ```
 /// # use worldweft::prelude::*;
+/// # #[derive(Resource)] struct MyResource;
+/// # #[derive(Event)] struct MyEvent;
 /// # fn my_system() {}
 /// my_system.run_if()
 ///     .has_resource::<MyResource>()
@@ -106,14 +106,14 @@ pub struct SystemConfig {
     implicit: ImplicitCondition,
 }
 impl SystemConfig {
-    fn implicit(&mut self, new_condition: SystemCondition) -> &mut Self {
+    fn implicit(self, new_condition: SystemCondition) -> Self {
         match self.implicit {
             ImplicitCondition::And => self.implicit_and(new_condition),
             ImplicitCondition::Or => self.implicit_or(new_condition),
         }
     }
 
-    fn implicit_and(&mut self, new_condition: SystemCondition) -> &mut Self {
+    fn implicit_and(mut self, new_condition: SystemCondition) -> Self {
         let condition = std::mem::replace(&mut self.condition, SystemCondition::Always);
 
         self.condition = match (condition, new_condition) {
@@ -138,7 +138,7 @@ impl SystemConfig {
         self
     }
 
-    fn implicit_or(&mut self, new_condition: SystemCondition) -> &mut Self {
+    fn implicit_or(mut self, new_condition: SystemCondition) -> Self {
         let condition = std::mem::replace(&mut self.condition, SystemCondition::Always);
 
         self.condition = match (condition, new_condition) {
@@ -169,7 +169,7 @@ impl SystemConfig {
     ///
     /// Combines this condition with existing conditions using the current
     /// implicit combination mode.
-    pub fn has_resource<R: Resource>(&mut self) -> &mut Self {
+    pub fn has_resource<R: Resource>(self) -> Self {
         self.custom(|world| world.has_resource::<R>())
     }
 
@@ -183,7 +183,7 @@ impl SystemConfig {
     ///
     /// Combines this condition with existing conditions using the current
     /// implicit combination mode.
-    pub fn has_resource_and<R: Resource>(&mut self, f: impl Fn(&R) -> bool + 'static) -> &mut Self {
+    pub fn has_resource_and<R: Resource>(self, f: impl Fn(&R) -> bool + 'static) -> Self {
         self.custom(move |world| world.get_resource().is_some_and(|res| f(&res)))
     }
 
@@ -194,7 +194,7 @@ impl SystemConfig {
     ///
     /// Combines this condition with existing conditions using the current
     /// implicit combination mode.
-    pub fn event_sent<E: Event>(&mut self) -> &mut Self {
+    pub fn event_sent<E: Event>(self) -> Self {
         self.custom(|world| {
             world
                 .get_resource::<Events>()
@@ -214,56 +214,74 @@ impl SystemConfig {
     /// Combines this condition with existing conditions using the current
     /// implicit combination mode.
     pub fn event_sent_and<E: Event>(
-        &mut self,
+        self,
         f: impl Fn(&mut dyn Iterator<Item = &E>) -> bool + 'static,
-    ) -> &mut Self {
+    ) -> Self {
         self.custom(move |world| {
-            world
-                .get_resource::<Events>()
-                .is_some_and(|events| events.has::<E>() && f(&mut events.read()))
+            world.get_resource::<Events>().is_some_and(|events| {
+                let mut readable = events.read();
+                let Some(first) = readable.next() else {
+                    return false;
+                };
+                f(&mut std::iter::once(first).chain(readable))
+            })
         })
     }
 
     /// Adds the negation of a group of conditions.
     ///
-    /// Conditions added inside the closure are combined using logical AND.
-    /// The resulting group is negated and added to this configuration.
+    /// The closure takes a configuration and returns the conditions to negate.
+    /// Conditions added inside the group are combined using logical AND.
+    /// The negated group is then added to this configuration.
     ///
     /// # Example
     ///
-    /// ```ignore
-    /// config.not(|condition| {
-    ///     condition.has_resource::<A>();
-    ///     condition.event_sent::<B>();
-    /// });
     /// ```
-    pub fn not(&mut self, f: impl FnOnce(&mut SystemConfig)) -> &mut Self {
-        let mut config = SystemConfig::default();
-        f(&mut config);
+    /// use worldweft::prelude::*;
+    ///
+    /// #[derive(Resource)]
+    /// struct MyResource;
+    ///
+    /// #[derive(Event)]
+    /// struct MyEvent;
+    ///
+    /// fn my_system() {}
+    ///
+    /// let mut app = App::new();
+    /// app.add_system(
+    ///     my_system
+    ///         .run_if()
+    ///         .not(|condition| condition.has_resource::<MyResource>().event_sent::<MyEvent>()),
+    /// );
+    /// ```
+    pub fn not(self, f: impl FnOnce(SystemConfig) -> SystemConfig) -> Self {
+        let config = f(SystemConfig::default());
         self.implicit(config.condition.negate())
     }
 
     /// Adds a group of conditions combined using logical AND.
     ///
-    /// Conditions added inside the closure are combined using logical AND.
+    /// The closure takes a configuration and returns conditions combined
+    /// using logical AND.
     /// The resulting group is added to this configuration using its current
     /// implicit combination mode.
-    pub fn all(&mut self, f: impl FnOnce(&mut SystemConfig)) -> &mut Self {
-        let mut config = SystemConfig::default();
-        f(&mut config);
+    pub fn all(self, f: impl FnOnce(SystemConfig) -> SystemConfig) -> Self {
+        let config = f(SystemConfig::default());
         self.implicit(config.condition)
     }
 
     /// Adds a group of conditions combined using logical OR.
     ///
-    /// Conditions added inside the closure are combined using logical OR.
+    /// The closure takes a configuration and returns conditions combined
+    /// using logical OR.
     /// The resulting group is added to this configuration using its current
     /// implicit combination mode.
-    pub fn any(&mut self, f: impl FnOnce(&mut SystemConfig)) -> &mut Self {
-        let mut config = SystemConfig::default();
-        config.condition = SystemCondition::Never;
-        config.implicit = ImplicitCondition::Or;
-        f(&mut config);
+    pub fn any(self, f: impl FnOnce(SystemConfig) -> SystemConfig) -> Self {
+        let config = f(SystemConfig {
+            condition: SystemCondition::Never,
+            implicit: ImplicitCondition::Or,
+            ..SystemConfig::default()
+        });
         self.implicit(config.condition)
     }
 
@@ -276,7 +294,7 @@ impl SystemConfig {
     ///
     /// Combines this condition with existing conditions using the current
     /// implicit combination mode.
-    pub fn custom(&mut self, f: impl Fn(&World) -> bool + 'static) -> &mut Self {
+    pub fn custom(self, f: impl Fn(&World) -> bool + 'static) -> Self {
         self.implicit(SystemCondition::Custom(Box::new(f)))
     }
 }
@@ -309,6 +327,7 @@ impl IntoSystem<()> for SystemConfig {
 ///
 /// ```
 /// # use worldweft::prelude::*;
+/// # #[derive(Resource)] struct MyResource;
 /// # fn my_system() {}
 /// my_system.run_if()
 ///     .has_resource::<MyResource>();

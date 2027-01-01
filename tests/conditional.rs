@@ -27,10 +27,10 @@ fn run_if_runs_unconditionally_when_no_condition_is_added() {
 fn resource_conditions_check_presence_and_predicate() {
     let mut app = App::new();
     app.insert_resource(RunCount::default());
-    let mut system = (|mut runs: ResMut<RunCount>| runs.0 += 1).run_if();
-
-    system.has_resource::<Ready>();
-    system.has_resource_and::<Ready>(|ready| ready.0);
+    let system = (|mut runs: ResMut<RunCount>| runs.0 += 1)
+        .run_if()
+        .has_resource::<Ready>()
+        .has_resource_and::<Ready>(|ready| ready.0);
     app.add_system(system);
 
     app.update();
@@ -49,10 +49,10 @@ fn resource_conditions_check_presence_and_predicate() {
 fn event_conditions_only_match_readable_events() {
     let mut app = App::new();
     app.insert_resource(RunCount::default());
-    let mut system = (|mut runs: ResMut<RunCount>| runs.0 += 1).run_if();
-
-    system.event_sent::<Signal>();
-    system.event_sent_and::<Signal>(|events| events.next().is_some_and(|event| event.0 == 7));
+    let system = (|mut runs: ResMut<RunCount>| runs.0 += 1)
+        .run_if()
+        .event_sent::<Signal>()
+        .event_sent_and::<Signal>(|events| events.next().is_some_and(|event| event.0 == 7));
     app.add_system(system);
 
     app.world_mut()
@@ -71,24 +71,19 @@ fn event_conditions_only_match_readable_events() {
 fn nested_all_any_and_not_conditions_compose() {
     let mut app = App::new();
     app.insert_resource(RunCount::default());
-    let mut passing_system = (|mut runs: ResMut<RunCount>| runs.0 += 1).run_if();
-
-    passing_system.all(|condition| {
-        condition.custom(|_| true);
-        condition.any(|condition| {
-            condition.custom(|_| false);
-            condition.custom(|_| true);
-        });
-    });
-    passing_system.not(|condition| {
-        condition.custom(|_| false);
-    });
+    let passing_system = (|mut runs: ResMut<RunCount>| runs.0 += 1)
+        .run_if()
+        .all(|condition| {
+            condition
+                .custom(|_| true)
+                .any(|condition| condition.custom(|_| false).custom(|_| true))
+        })
+        .not(|condition| condition.custom(|_| false));
     app.add_system(passing_system);
 
-    let mut blocked_system = (|mut runs: ResMut<RunCount>| runs.0 += 1).run_if();
-    blocked_system.not(|condition| {
-        condition.custom(|_| true);
-    });
+    let blocked_system = (|mut runs: ResMut<RunCount>| runs.0 += 1)
+        .run_if()
+        .not(|condition| condition.custom(|_| true));
     app.add_system(blocked_system);
 
     app.update();
