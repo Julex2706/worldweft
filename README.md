@@ -363,6 +363,14 @@ fn main() {
 }
 ```
 
+#### Available conditions
+
+- `has_resource::<R>()` — checks whether a resource exists.
+- `has_resource_and::<R>(predicate)` — checks whether a resource exists and satisfies a predicate. The predicate receives `&R`.
+- `event_sent::<E>()` — checks whether readable events of type `E` are present.
+- `event_sent_and::<E>(predicate)` — checks whether readable events of type `E` satisfy a predicate. The predicate receives an iterator over `&E`.
+- `custom(condition)` — adds a custom condition receiving immutable access to `World`.
+
 ### Resource parameters
 
 - `Res<T>` — shared resource access.
@@ -976,6 +984,8 @@ The world is publicly constructible with `World::new()`, although applications n
 - `SystemConfig::all(conditions)`
 - `SystemConfig::any(conditions)`
 - `SystemConfig::not(conditions)`
+- `SystemConfig::has_resource_and::<R>(predicate)`
+- `SystemConfig::event_sent_and::<E>(predicate)`
 
 ## Design boundaries
 

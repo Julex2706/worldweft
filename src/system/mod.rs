@@ -14,6 +14,10 @@
 //! Implementations support functions and closures with zero or more
 //! parameters, up to twelve. The [`param`] module provides the available
 //! system parameter types.
+//!
+//! The [`conditional`] module provides [`RunIf`](conditional::RunIf) and
+//! [`SystemConfig`](conditional::SystemConfig) for configuring systems with
+//! conditions that determine whether they run.
 
 use crate::helpers::for_each;
 use crate::system::access::SystemAccess;

@@ -29,6 +29,7 @@ use crate::system::param::SystemParam;
 use crate::world::World;
 use crate::{Event, Resource};
 use std::any::TypeId;
+use std::ops::Deref;
 
 #[derive(Default)]
 enum SystemCondition {
@@ -169,6 +170,20 @@ impl SystemConfig {
         self.custom(|world| world.has_resource::<R>())
     }
 
+    /// Adds a condition that checks whether a resource of type `R` exists
+    /// and satisfies the provided predicate.
+    ///
+    /// The predicate receives a reference to the resource and must return
+    /// whether the condition is satisfied.
+    ///
+    /// If the resource does not exist, the condition evaluates to `false`.
+    ///
+    /// Combines this condition with existing conditions using the current
+    /// implicit combination mode.
+    pub fn has_resource_and<R: Resource>(&mut self, f: impl Fn(&R) -> bool + 'static) -> &mut Self {
+        self.custom(move |world| world.get_resource().is_some_and(|res| f(&res)))
+    }
+
     /// Adds a condition that checks whether an event of type `E` was sent.
     ///
     /// The condition evaluates to `true` when at least one event of type `E`
@@ -182,6 +197,21 @@ impl SystemConfig {
                 .get_resource::<Events>()
                 .is_some_and(|events| events.has::<E>())
         })
+    }
+
+    /// Adds a condition that checks whether readable events of type `E`
+    /// satisfy the provided predicate.
+    ///
+    /// The predicate receives an iterator over readable events. Events in
+    /// the pending queue are not included.
+    ///
+    /// If no events of the requested type are readable, the condition
+    /// evaluates to `false`.
+    ///
+    /// Combines this condition with existing conditions using the current
+    /// implicit combination mode.
+    pub fn event_sent_and<E: Event>(&mut self, f: impl Fn(&dyn Iterator<Item = &E>) -> bool + 'static) -> &mut Self {
+        self.custom(move |world| world.get_resource::<Events>().is_some_and(|events| f(&events.read())))
     }
 
     /// Adds the negation of a group of conditions.
