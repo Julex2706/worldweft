@@ -16,6 +16,7 @@
 //! Directly modifying the public fields of these components bypasses the
 //! world's hierarchy management and can leave the relationships inconsistent.
 
+use worldweft_macros::Component;
 use crate::entity::Entity;
 
 /// Identifies the parent of an entity.
@@ -29,14 +30,25 @@ use crate::entity::Entity;
 /// entity management operations.
 ///
 /// Directly modifying [`parent`](Self::parent) bypasses this synchronization.
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, Component)]
 pub struct ChildOf {
     /// The entity's parent.
     ///
     /// This entity must be alive and cannot be the entity that owns this
     /// `ChildOf` component. The world also prevents relationships that would
     /// create a cycle in the hierarchy.
-    pub parent: Entity,
+    pub(crate) parent: Entity,
+}
+impl ChildOf {
+    /// Creates a parent-child relationship with the given parent.
+    pub fn new(parent: Entity) -> Self {
+        Self { parent }
+    }
+
+    /// Returns the entity's parent.
+    pub fn parent(&self) -> Entity {
+        self.parent
+    }
 }
 
 /// Identifies the children of an entity.
@@ -51,14 +63,25 @@ pub struct ChildOf {
 ///
 /// Directly modifying [`children`](Self::children) bypasses this
 /// synchronization.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Component)]
 pub struct Children {
     /// The entities that are children of this entity.
     ///
     /// Each entity must be alive, must be distinct, and cannot be the entity
     /// that owns this `Children` component. The world also prevents
     /// relationships that would create a cycle in the hierarchy.
-    pub children: Vec<Entity>,
+    pub(crate) children: Vec<Entity>,
 }
+impl Children {
+    /// Creates a collection of child entities.
+    pub fn new(children: &[Entity]) -> Self {
+        Self {
+            children: children.to_vec(),
+        }
+    }
 
-make_component!(ChildOf, Children);
+    /// Returns the entities that are children of this entity.
+    pub fn children(&self) -> &[Entity] {
+        &self.children
+    }
+}

@@ -40,7 +40,7 @@
 //! app.run();
 //! ```
 
-use crate::prelude::Plugin;
+use crate::plugin::Plugin;
 use crate::resource::Resource;
 use crate::resource::input::{Input, Key, KeyEvent, KeyEventKind, KeyModifiers};
 use crate::resource::time::Time;

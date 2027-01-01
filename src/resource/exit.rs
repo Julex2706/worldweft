@@ -12,6 +12,8 @@
 //! systems through [`Res`](crate::system::param::res::Res) or
 //! [`ResMut`](crate::system::param::res::ResMut).
 
+use worldweft_macros::Resource;
+
 /// Tracks whether application termination has been requested.
 ///
 /// The resource stores a flag that can be set through [`request`](Self::request)
@@ -22,7 +24,7 @@
 ///
 /// The application checks this resource when deciding whether to continue
 /// its main execution loop.
-#[derive(Debug)]
+#[derive(Debug, Resource)]
 pub struct Exit {
     requested: bool,
 }
@@ -47,5 +49,3 @@ impl Exit {
         self.requested
     }
 }
-
-make_resource!(Exit);

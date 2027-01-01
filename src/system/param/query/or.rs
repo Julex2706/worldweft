@@ -53,7 +53,7 @@ pub enum Or<L, R> {
 ///
 /// When the `or_data` feature is disabled, `Or` is available only as a
 /// [`QueryFilter`]. Enabling `or_data` additionally makes it available as
-/// query data, with [`Left`] and [`Right`] variants.
+/// query data, with `Left` and `Right` variants.
 pub struct Or<L, R>(PhantomData<(L, R)>);
 
 #[cfg(feature = "or_data")]
@@ -348,9 +348,10 @@ where
 /// ```
 /// # use worldweft::prelude::*;
 ///
+/// # #[derive(Component)]
 /// # struct Position;
+/// # #[derive(Component)]
 /// # struct Velocity;
-/// # make_component!(Position, Velocity);
 ///
 /// // Matches entities with `Position` but without `Velocity`, or vice versa.
 /// type Filter = Xor<With<Position>, With<Velocity>>;
@@ -373,9 +374,10 @@ pub enum Xor<L, R> {
 /// ```
 /// # use worldweft::prelude::*;
 ///
+/// # #[derive(Component)]
 /// # struct Position;
+/// # #[derive(Component)]
 /// # struct Velocity;
-/// # make_component!(Position, Velocity);
 ///
 /// // Matches entities with `Position` but without `Velocity`, or vice versa.
 /// type Filter = Xor<With<Position>, With<Velocity>>;

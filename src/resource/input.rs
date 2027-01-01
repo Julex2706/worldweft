@@ -24,6 +24,7 @@
 
 pub use crossterm::event::{KeyCode as Key, KeyEvent, KeyEventKind, KeyModifiers};
 use std::collections::HashSet;
+use worldweft_macros::Resource;
 
 /// Tracks keyboard input across application updates.
 ///
@@ -41,7 +42,7 @@ use std::collections::HashSet;
 ///
 /// When key release events are unavailable, pressed keys are treated as
 /// taps and automatically released during the next update.
-#[derive(Debug)]
+#[derive(Debug, Resource)]
 pub struct Input {
     down: HashSet<Key>,
     just_pressed: HashSet<Key>,
@@ -214,8 +215,6 @@ impl Input {
         }
     }
 }
-
-make_resource!(Input);
 
 fn normalize(key: Key) -> Key {
     match key {

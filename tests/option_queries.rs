@@ -1,10 +1,11 @@
 use worldweft::prelude::*;
 
+#[derive(Component)]
 struct Health(u32);
+#[derive(Component)]
 struct Label(&'static str);
+#[derive(Component)]
 struct Active;
-
-make_component!(Health, Label, Active);
 
 #[test]
 fn optional_data_includes_entities_missing_the_component() {

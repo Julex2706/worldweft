@@ -1,8 +1,7 @@
 //! Event storage and handling.
 //!
-//! Provides the [`Event`] trait for marking event types, the [`make_event!`](crate::make_event)
-//! macro for implementing the trait, and [`Events`] for sending and reading
-//! typed events.
+//! Provides the [`Event`] trait for marking event types and [`Events`] for
+//! sending and reading typed events.
 //!
 //! Events are stored in separate queues for each event type. Sending an event
 //! places it in a pending queue. When the queues advance, pending events
@@ -12,9 +11,12 @@
 //! Consequently, events sent during one update become readable during the
 //! following update and remain available to all systems until the next queue
 //! advancement.
+//!
+//! Use `#[derive(Event)]` to implement the [`Event`] trait automatically.
 
 use std::any::{Any, TypeId};
 use std::collections::HashMap;
+use worldweft_macros::Resource;
 
 /// A type that can be sent and received as an event.
 ///
@@ -22,30 +24,8 @@ use std::collections::HashMap;
 /// application updates. Each event type has its own queue in [`Events`].
 ///
 /// The trait is a marker trait and imposes no requirements beyond
-/// `'static`. Use [`make_event!`](crate::make_event) to implement it for one or more types.
+/// `'static`. Use `#[derive(Event)]` to implement it automatically.
 pub trait Event: 'static {}
-
-/// Implements [`Event`] for one or more types.
-///
-/// Accepts a comma-separated list of types. Each type must satisfy the
-/// trait's `'static` requirement.
-///
-/// # Example
-///
-/// ```
-/// use worldweft::make_event;
-///
-/// struct PlayerDied;
-/// struct ScoreChanged(u32);
-///
-/// make_event!(PlayerDied, ScoreChanged);
-/// ```
-#[macro_export]
-macro_rules! make_event {
-    ($($ty:ty),* $(,)?) => {
-        $(impl $crate::resource::events::Event for $ty {})*
-    };
-}
 
 /// Stores events of different types.
 ///
@@ -63,6 +43,7 @@ macro_rules! make_event {
 /// The resource is created automatically when a [`World`](crate::world::World)
 /// is initialized and can be accessed by systems through
 /// [`Res`](crate::system::param::res::Res) or [`ResMut`](crate::system::param::res::ResMut).
+#[derive(Resource)]
 pub struct Events {
     queues: HashMap<TypeId, Box<dyn ErasedQueue>>,
 }
@@ -125,8 +106,6 @@ impl Events {
         }
     }
 }
-
-make_resource!(Events);
 
 struct EventQueue<T: Event> {
     pending: Vec<T>,

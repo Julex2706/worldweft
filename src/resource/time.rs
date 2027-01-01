@@ -13,6 +13,7 @@
 //! [`ResMut`](crate::system::param::res::ResMut).
 
 use std::time::{Duration, Instant};
+use worldweft_macros::Resource;
 
 /// Tracks elapsed time in an ECS application.
 ///
@@ -25,7 +26,7 @@ use std::time::{Duration, Instant};
 ///
 /// The resource is available to systems through [`Res`](crate::system::param::res::Res)
 /// and [`ResMut`](crate::system::param::res::ResMut).
-#[derive(Debug)]
+#[derive(Debug, Resource)]
 pub struct Time {
     delta: Duration,
     elapsed: Duration,
@@ -87,5 +88,3 @@ impl Time {
         self.elapsed += delta;
     }
 }
-
-make_resource!(Time);

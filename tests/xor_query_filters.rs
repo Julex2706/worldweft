@@ -1,11 +1,13 @@
 use worldweft::prelude::*;
 
+#[derive(Component)]
 struct A;
+#[derive(Component)]
 struct B;
+#[derive(Component)]
 struct C;
+#[derive(Component)]
 struct Marker;
-
-make_component!(A, B, C, Marker);
 
 #[test]
 fn xor_filter_matches_exactly_one_branch() {

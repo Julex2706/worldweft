@@ -14,10 +14,14 @@
 //! Implementations support functions and closures with zero or more
 //! parameters, up to twelve. The [`param`] module provides the available
 //! system parameter types.
+//!
+//! The [`conditional`] module provides [`RunIf`](conditional::RunIf) and
+//! [`SystemConfig`](conditional::SystemConfig) for configuring systems with
+//! conditions that determine whether they run.
 
 use crate::helpers::for_each;
 use crate::system::access::SystemAccess;
-use crate::system::param::SystemParam;
+use crate::system::param::SystemParamInternal;
 use crate::world::World;
 use std::rc::Rc;
 
@@ -64,7 +68,7 @@ where
 
 macro_rules! impl_into_system {
     ($($P:ident),+) => {
-        impl<Func, $($P: SystemParam),+> IntoSystem<fn($($P,)+)> for Func
+        impl<Func, $($P: SystemParamInternal),+> IntoSystem<fn($($P,)+)> for Func
         where
             Func: FnMut($($P),+) + 'static,
         {
@@ -86,3 +90,5 @@ for_each!(impl_into_system; P0, P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11);
 pub mod param;
 
 pub mod access;
+
+pub mod conditional;

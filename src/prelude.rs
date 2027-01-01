@@ -30,13 +30,12 @@ pub use crate::plugin::Plugin;
 pub use crate::world::World;
 
 // Entities and components.
-pub use crate::component::Component;
+pub use crate::{Component, Event, Resource};
 pub use crate::component::hierarchy::{ChildOf, Children};
 pub use crate::entity::Entity;
 
 // Resources.
-pub use crate::resource::Resource;
-pub use crate::resource::events::{Event, Events};
+pub use crate::resource::events::Events;
 pub use crate::resource::exit::Exit;
 pub use crate::resource::input::{Input, Key};
 pub use crate::resource::time::Time;
@@ -49,5 +48,5 @@ pub use crate::system::param::query::filter::{With, Without};
 pub use crate::system::param::res::{Res, ResMut};
 pub use crate::system::param::single::Single;
 
-// Macros
-pub use crate::{make_component, make_event, make_resource};
+// Conditional systems
+pub use crate::system::conditional::{RunIf, SystemConfig};

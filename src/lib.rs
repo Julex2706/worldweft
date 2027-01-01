@@ -34,6 +34,12 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
+extern crate self as worldweft;
+
+pub use self::component::Component;
+pub use self::resource::{events::Event, Resource};
+pub use worldweft_macros::{Component, Event, Resource};
+
 pub(crate) mod helpers;
 
 pub mod prelude;

@@ -4,19 +4,23 @@ use std::time::Duration;
 use crossterm::event::KeyModifiers;
 use worldweft::prelude::*;
 
+#[derive(Component)]
 struct Player;
+#[derive(Component)]
 struct Enemy;
+#[derive(Component)]
 struct Position {
     x: i32,
     y: i32,
 }
+#[derive(Component)]
 struct Health(u32);
-struct Counter(u32);
-struct Damage(u32);
 
-make_component!(Player, Enemy, Position, Health);
-make_resource!(Counter);
-make_event!(Damage);
+#[derive(Resource)]
+struct Counter(u32);
+
+#[derive(Event)]
+struct Damage(u32);
 
 #[test]
 fn world_supports_queries_filters_and_mutation() {
@@ -82,12 +86,12 @@ fn hierarchy_and_recursive_despawn_work_through_the_public_api() {
     let parent = app.world_mut().spawn().id();
     let child = app.world_mut().spawn().id();
 
-    app.world_mut().insert_component(child, ChildOf { parent });
+    app.world_mut().insert_component(child, ChildOf::new(parent));
     assert_eq!(
         app.world()
             .get_component::<Children>(parent)
             .unwrap()
-            .children,
+            .children(),
         vec![child]
     );
 

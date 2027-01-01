@@ -1,11 +1,13 @@
 use worldweft::prelude::*;
 
+#[derive(Component)]
 struct A;
+#[derive(Component)]
 struct B;
+#[derive(Component)]
 struct C;
+#[derive(Component)]
 struct Marker;
-
-make_component!(A, B, C, Marker);
 
 type AOrBWithoutC = (Or<With<A>, With<B>>, Without<C>);
 type NestedAOrBOrC = Or<Or<With<A>, With<B>>, With<C>>;
