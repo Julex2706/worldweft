@@ -1,1 +1,10 @@
-/target
+# Rust build artifacts
+/target/
+**/target/
+
+# Keep the workspace lockfile, but ignore nested package lockfiles.
+**/Cargo.lock
+!/Cargo.lock
+
+# IDE files
+.idea/
