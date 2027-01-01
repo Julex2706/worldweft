@@ -47,3 +47,6 @@ pub use crate::system::param::query::or::{Or, Xor};
 pub use crate::system::param::query::filter::{With, Without};
 pub use crate::system::param::res::{Res, ResMut};
 pub use crate::system::param::single::Single;
+
+// Conditional systems
+pub use crate::system::conditional::{RunIf, SystemConfig};

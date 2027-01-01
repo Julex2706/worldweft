@@ -17,6 +17,7 @@ Worldweft provides generational entities, typed components and resources, system
 - **Keyboard input** tracks pressed keys, transitions, typed characters, and modifiers.
 - **Deterministic execution** supports fixed frame deltas and scripted input.
 - **Plugins** organize reusable application setup.
+- **Conditional systems** support logical AND, OR, and NOT conditions, including custom predicates with read-only world access.
 - **Terminal support** includes raw mode, keyboard enhancement, and terminal cleanup.
 
 ## Cargo features
@@ -103,6 +104,7 @@ fn main() -> std::io::Result<()> {
 | `Commands` | Queues structural world changes until the frame ends. |
 | `Events` | Stores typed events across frame boundaries. |
 | `Plugin` | Encapsulates reusable application setup. |
+| `SystemConfig` | Configures a system with conditions controlling its execution. |
 
 ## Application lifecycle
 
@@ -329,6 +331,37 @@ fn inspect_score(score: Res<Score>) {
 Supported systems accept zero to twelve parameters. Access requirements are checked during registration. Conflicting access panics when the system is registered.
 
 Component queries that are provably disjoint through `With` and `Without` filters may be used together despite otherwise overlapping component access.
+
+### Conditional execution
+
+Use `RunIf::run_if` to convert a system into a `SystemConfig`. Add conditions to determine whether the system executes.
+
+```rust
+use worldweft::prelude::*;
+
+#[derive(Resource)]
+struct GameActive;
+
+#[derive(Event)]
+struct GameOver;
+
+fn update_game() {
+  // Game logic.
+}
+
+fn main() {
+  let mut app = App::new();
+
+  let mut system = update_game.run_if();
+
+  system.has_resource::<GameActive>();
+  system.not(|condition| {
+    condition.event_sent::<GameOver>();
+  });
+
+  app.add_system(system);
+}
+```
 
 ### Resource parameters
 
@@ -851,6 +884,7 @@ The prelude exports:
 - `Commands`, `EntityCommands`, `ChildBuilder`
 - `Query`, `With`, `Without`, `Or`, `Xor`, `Single`
 - `Res`, `ResMut`
+- `RunIf`, `SystemConfig`
 - `Component`, `Resource`, `Event` (derive macros)
 
 Standalone `Left` and `Right` types are not exported. Use the variants as `Or::Left`, `Or::Right`, `Xor::Left`, and `Xor::Right`.
@@ -934,6 +968,14 @@ The world is publicly constructible with `World::new()`, although applications n
 - `Commands`
 - `EntityCommands`
 - `ChildBuilder`
+- `RunIf<Marker>` — extension trait for converting systems into conditional configurations.
+- `SystemConfig` — configures a system and its execution conditions.
+- `SystemConfig::has_resource<T>()`
+- `SystemConfig::event_sent<T>()`
+- `SystemConfig::custom(condition)`
+- `SystemConfig::all(conditions)`
+- `SystemConfig::any(conditions)`
+- `SystemConfig::not(conditions)`
 
 ## Design boundaries
 
