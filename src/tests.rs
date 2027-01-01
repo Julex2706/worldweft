@@ -59,14 +59,14 @@ fn hierarchy_components_stay_synchronized() {
     let parent = world.spawn().id();
     let child = world.spawn().id();
 
-    world.insert_component(child, ChildOf { parent });
+    world.insert_component(child, ChildOf::new(parent));
 
     assert_eq!(
-        world.get_component::<ChildOf>(child).unwrap().parent,
+        world.get_component::<ChildOf>(child).unwrap().parent(),
         parent
     );
     assert_eq!(
-        world.get_component::<Children>(parent).unwrap().children,
+        world.get_component::<Children>(parent).unwrap().children(),
         vec![child]
     );
 
@@ -84,7 +84,7 @@ fn recursive_despawn_removes_the_entire_hierarchy() {
     assert!(world.is_alive(parent));
     assert!(world.is_alive(child));
 
-    world.insert_component(child, ChildOf { parent });
+    world.insert_component(child, ChildOf::new(parent));
     assert!(world.despawn_recursive(parent));
     assert_eq!(world.entity_count(), 0);
 }

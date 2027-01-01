@@ -36,7 +36,18 @@ pub struct ChildOf {
     /// This entity must be alive and cannot be the entity that owns this
     /// `ChildOf` component. The world also prevents relationships that would
     /// create a cycle in the hierarchy.
-    pub parent: Entity,
+    pub(crate) parent: Entity,
+}
+impl ChildOf {
+    /// Creates a parent-child relationship with the given parent.
+    pub fn new(parent: Entity) -> Self {
+        Self { parent }
+    }
+
+    /// Returns the entity's parent.
+    pub fn parent(&self) -> Entity {
+        self.parent
+    }
 }
 
 /// Identifies the children of an entity.
@@ -58,7 +69,20 @@ pub struct Children {
     /// Each entity must be alive, must be distinct, and cannot be the entity
     /// that owns this `Children` component. The world also prevents
     /// relationships that would create a cycle in the hierarchy.
-    pub children: Vec<Entity>,
+    pub(crate) children: Vec<Entity>,
+}
+impl Children {
+    /// Creates a collection of child entities.
+    pub fn new(children: &[Entity]) -> Self {
+        Self {
+            children: children.to_vec(),
+        }
+    }
+
+    /// Returns the entities that are children of this entity.
+    pub fn children(&self) -> &[Entity] {
+        &self.children
+    }
 }
 
 make_component!(ChildOf, Children);

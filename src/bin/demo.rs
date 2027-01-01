@@ -770,7 +770,7 @@ impl Plugin for KonamiPlugin {
 /// (floor, wall, [player_up, player_down, player_left, player_right],
 /// [button_up, button_down, button_left, button_right], goal)
 const CHARACTERS: (char, char, [char; 4], [char; 4], char) =
-    ('.', '#', ['^', 'v', '<', '>'], ['w', 'a', 's', 'd'], '*');
+    ('.', '#', ['^', 'v', '<', '>'], ['w', 's', 'a', 'd'], '*');
 
 const ROOM: &'static str = "\
 #########

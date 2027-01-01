@@ -82,12 +82,12 @@ fn hierarchy_and_recursive_despawn_work_through_the_public_api() {
     let parent = app.world_mut().spawn().id();
     let child = app.world_mut().spawn().id();
 
-    app.world_mut().insert_component(child, ChildOf { parent });
+    app.world_mut().insert_component(child, ChildOf::new(parent));
     assert_eq!(
         app.world()
             .get_component::<Children>(parent)
             .unwrap()
-            .children,
+            .children(),
         vec![child]
     );
 

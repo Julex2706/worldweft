@@ -29,14 +29,14 @@ Add Worldweft to `Cargo.toml`:
 
 ```toml
 [dependencies]
-worldweft = "0.2.0"
+worldweft = "0.3.0"
 ```
 
 To enable alternative query data support:
 
 ```toml
 [dependencies]
-worldweft = { version = "0.2.0", features = ["or_data"] }
+worldweft = { version = "0.3.0", features = ["or_data"] }
 ```
 
 The crate requires Rust 1.85 or newer.
@@ -580,8 +580,10 @@ The builder uses the same immediate or deferred execution mode as the original h
 
 Hierarchy components represent both sides of a relationship:
 
-- `ChildOf { parent: Entity }` stores the parent on a child.
-- `Children { children: Vec<Entity> }` stores children on a parent.
+- `ChildOf::new(parent)` creates a parent relationship.
+- `Children::new(children)` creates a collection of child relationships.
+
+Both components provide read-only access through `parent()` and `children()`.
 
 Directly modifying these public fields does not synchronize the opposite component. Prefer `EntityCommands::with_children` or world component operations.
 
@@ -895,8 +897,10 @@ The world is publicly constructible with `World::new()`, although applications n
 - `EntityData` — low-level slot data used internally by the world.
 - `Component` — marker trait for components.
 - `make_component!(Type, ...)` — implements `Component`.
-- `ChildOf { parent: Entity }`
-- `Children { children: Vec<Entity> }`
+- `ChildOf::new(Entity) -> ChildOf`
+- `ChildOf::parent() -> Entity`
+- `Children::new(&[Entity]) -> Children`
+- `Children::children() -> &[Entity]`
 
 ### Resource module
 

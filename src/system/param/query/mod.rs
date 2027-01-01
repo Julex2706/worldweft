@@ -114,7 +114,7 @@ impl<D: QueryData, F: QueryFilter> Query<D, F> {
     ///
     /// Equivalent to checking whether [`count`](Self::count) returns zero.
     pub fn is_empty(&self) -> bool {
-        self.count() == 0
+        self.iter().next().is_none()
     }
 }
 
