@@ -10,7 +10,7 @@ Most applications should depend on `worldweft`, which re-exports these derive ma
 
 ```toml
 [dependencies]
-worldweft = "0.3.0"
+worldweft = "0.3.1"
 ```
 
 ```rust
@@ -33,7 +33,7 @@ If you need the derive macros directly, add `worldweft_macros` as a dependency a
 
 ```toml
 [dependencies]
-worldweft = "0.3.0"
+worldweft = "0.3.1"
 worldweft_macros = "0.1.1"
 ```
 
