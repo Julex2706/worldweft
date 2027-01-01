@@ -46,14 +46,14 @@ The crate requires Rust 1.85 or newer.
 ```rust
 use worldweft::prelude::*;
 
+#[derive(Component)]
 struct Player;
 
+#[derive(Component)]
 struct Position {
   x: i32,
   y: i32,
 }
-
-make_component!(Player, Position);
 
 fn setup(world: &mut World) {
   world
@@ -150,8 +150,8 @@ This means:
 ```rust
 use worldweft::prelude::*;
 
+#[derive(Resource)]
 struct Score(u32);
-make_resource!(Score);
 
 let mut app = App::new();
 app.insert_resource(Score(0));
@@ -205,11 +205,11 @@ If an entity is despawned, its slot may be reused with a new generation. An iden
 ```rust
 use worldweft::prelude::*;
 
+#[derive(Component)]
 struct Position {
     x: i32,
     y: i32,
 }
-make_component!(Position);
 
 let mut world = World::new();
 
@@ -233,17 +233,17 @@ A component is any `'static` type that implements `Component`.
 ```rust
 use worldweft::prelude::*;
 
+#[derive(Component)]
 struct Health(u32);
 
+#[derive(Component)]
 struct Position {
     x: i32,
     y: i32,
 }
-
-make_component!(Health, Position);
 ```
 
-There are no required fields or derives.
+There are no required fields. Use `#[derive(Component)]` to implement the `Component` trait.
 
 ### Spawning and direct component access
 
@@ -252,11 +252,11 @@ There are no required fields or derives.
 ```rust
 use worldweft::prelude::*;
 
+#[derive(Component)]
 struct Position {
     x: i32,
     y: i32,
 }
-make_component!(Position);
 
 fn setup(world: &mut World) {
     let player = world
@@ -288,14 +288,14 @@ A resource is application-wide data stored once per type.
 ```rust
 use worldweft::prelude::*;
 
+#[derive(Resource)]
 struct Score(u32);
-make_resource!(Score);
 
 let mut world = World::new();
 world.insert_resource(Score(0));
 ```
 
-`Resource` is a marker trait and does not require a particular structure or derive.
+`Resource` is a marker trait and does not require a particular structure. Use `#[derive(Resource)]` to implement it.
 
 | Method | Behavior |
 |---|---|
@@ -314,8 +314,8 @@ A system is a function or closure registered with `App::add_system`.
 ```rust
 use worldweft::prelude::*;
 
+#[derive(Resource)]
 struct Score(u32);
-make_resource!(Score);
 
 fn award_point(mut score: ResMut<Score>) {
     score.0 += 1;
@@ -340,8 +340,8 @@ Component queries that are provably disjoint through `With` and `Without` filter
 ```rust
 use worldweft::prelude::*;
 
+#[derive(Resource)]
 struct Score(u32);
-make_resource!(Score);
 
 fn optional_score(score: Option<Res<Score>>) {
     if let Some(score) = score {
@@ -377,13 +377,13 @@ fn optional_score_mut(mut score: Option<ResMut<Score>>) {
 ```rust
 use worldweft::prelude::*;
 
+#[derive(Component)]
 struct Player;
+#[derive(Component)]
 struct Position {
     x: i32,
     y: i32,
 }
-
-make_component!(Player, Position);
 
 fn inspect_players(
     players: Query<(Entity, &Position), With<Player>>,
@@ -420,14 +420,15 @@ Filters do not add component types to returned query data. Tuple filters require
 ```rust
 use worldweft::prelude::*;
 
+#[derive(Component)]
 struct Enemy;
+#[derive(Component)]
 struct Player;
+#[derive(Component)]
 struct Position {
     x: i32,
     y: i32,
 }
-make_component!(Enemy, Position);
-make_component!(Player);
 
 fn movable_enemies(
     enemies: Query<&Position, (With<Enemy>, Without<Player>)>,
@@ -460,12 +461,13 @@ Do not rely on iteration order. Queries use available component storage for effi
 ```rust
 use worldweft::prelude::*;
 
+#[derive(Component)]
 struct Player;
+#[derive(Component)]
 struct Position {
     x: i32,
     y: i32,
 }
-make_component!(Player, Position);
 
 fn move_player(mut player: Single<&mut Position, With<Player>>) {
     player.x += 1;
@@ -477,12 +479,13 @@ fn move_player(mut player: Single<&mut Position, With<Player>>) {
 ```rust
 use worldweft::prelude::*;
 
+#[derive(Component)]
 struct Player;
+#[derive(Component)]
 struct Position {
     x: i32,
     y: i32,
 }
-make_component!(Player, Position);
 
 fn move_player(
     mut player: Single<(Entity, &mut Position), With<Player>>,
@@ -502,13 +505,15 @@ Systems execute sequentially in registration order, and structural changes are q
 ```rust
 use worldweft::prelude::*;
 
+#[derive(Component)]
 struct Player;
+#[derive(Component)]
 struct Projectile;
+#[derive(Component)]
 struct Position {
     x: i32,
     y: i32,
 }
-make_component!(Player, Projectile, Position);
 
 fn fire(
     mut commands: Commands,
@@ -561,11 +566,11 @@ Immediate handles returned by `World::spawn()` operate immediately. Handles retu
 ```rust
 use worldweft::prelude::*;
 
+#[derive(Component)]
 struct Position {
     x: i32,
     y: i32,
 }
-make_component!(Position);
 
 fn use_world(world: &mut World) {
 world.spawn().with_children(|children| {
@@ -603,11 +608,11 @@ Example:
 ```rust
 use worldweft::prelude::*;
 
+#[derive(Component)]
 struct Position {
     x: i32,
     y: i32,
 }
-make_component!(Position);
 
 fn setup(world: &mut World) {
     world.spawn().with_children(|children| {
@@ -624,18 +629,17 @@ fn setup(world: &mut World) {
 
 ## Events
 
-Define event types using ordinary Rust types and `make_event!`:
+Define event types using ordinary Rust types and `#[derive(Event)]`:
 
 ```rust
 use worldweft::prelude::*;
 
+#[derive(Event)]
 struct PlayerMoved {
     entity: Entity,
     x: i32,
     y: i32,
 }
-
-make_event!(PlayerMoved);
 ```
 
 Send events through the built-in `Events` resource:
@@ -643,19 +647,20 @@ Send events through the built-in `Events` resource:
 ```rust
 use worldweft::prelude::*;
 
+#[derive(Component)]
 struct Player;
+#[derive(Component)]
 struct Position {
     x: i32,
     y: i32,
 }
-make_component!(Player, Position);
 
+#[derive(Event)]
 struct PlayerMoved {
     entity: Entity,
     x: i32,
     y: i32,
 }
-make_event!(PlayerMoved);
 
 fn publish_move(
     mut player: Single<(Entity, &mut Position), With<Player>>,
@@ -680,12 +685,12 @@ After systems finish, event queues advance. Sent events become readable during t
 ```rust
 use worldweft::prelude::*;
 
+#[derive(Event)]
 struct PlayerMoved {
     entity: Entity,
     x: i32,
     y: i32,
 }
-make_event!(PlayerMoved);
 
 fn consume(events: Res<Events>) {
     for event in events.read::<PlayerMoved>() {
@@ -846,7 +851,7 @@ The prelude exports:
 - `Commands`, `EntityCommands`, `ChildBuilder`
 - `Query`, `With`, `Without`, `Or`, `Xor`, `Single`
 - `Res`, `ResMut`
-- `make_component!`, `make_resource!`, `make_event!`
+- `Component`, `Resource`, `Event` (derive macros)
 
 Standalone `Left` and `Right` types are not exported. Use the variants as `Or::Left`, `Or::Right`, `Xor::Left`, and `Xor::Right`.
 
@@ -896,7 +901,7 @@ The world is publicly constructible with `World::new()`, although applications n
 - `Entity` — copyable, hashable, generational identifier.
 - `EntityData` — low-level slot data used internally by the world.
 - `Component` — marker trait for components.
-- `make_component!(Type, ...)` — implements `Component`.
+- `#[derive(Component)]` — implements `Component`.
 - `ChildOf::new(Entity) -> ChildOf`
 - `ChildOf::parent() -> Entity`
 - `Children::new(&[Entity]) -> Children`
@@ -905,7 +910,7 @@ The world is publicly constructible with `World::new()`, although applications n
 ### Resource module
 
 - `Resource` — marker trait for resources.
-- `make_resource!(Type, ...)` — implements `Resource`.
+- `#[derive(Resource)]` — implements `Resource`.
 - `Time`
 - `Input`
 - `Key`
@@ -913,7 +918,7 @@ The world is publicly constructible with `World::new()`, although applications n
 - `KeyEventKind`
 - `KeyModifiers`
 - `Event` — marker trait for events.
-- `make_event!(Type, ...)` — implements `Event`.
+- `#[derive(Event)]` — implements `Event`.
 - `Events`
 - `Exit`
 
