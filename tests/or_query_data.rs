@@ -2,11 +2,12 @@
 
 use worldweft::prelude::*;
 
+#[derive(Component)]
 struct Red(u32);
+#[derive(Component)]
 struct Blue(u32);
+#[derive(Component)]
 struct Green;
-
-make_component!(Red, Blue, Green);
 
 #[test]
 fn or_data_matches_either_branch_and_prefers_left_on_overlap() {

@@ -2,11 +2,12 @@
 
 use worldweft::prelude::*;
 
+#[derive(Component)]
 struct Red(u32);
+#[derive(Component)]
 struct Blue(u32);
+#[derive(Component)]
 struct Green;
-
-make_component!(Red, Blue, Green);
 
 #[test]
 fn xor_query_data_returns_only_the_exclusive_branch() {

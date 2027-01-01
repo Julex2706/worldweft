@@ -50,4 +50,4 @@ pub use crate::system::param::res::{Res, ResMut};
 pub use crate::system::param::single::Single;
 
 // Macros
-pub use crate::{make_component, make_event, make_resource};
+pub use crate::{Component, Event, Resource};

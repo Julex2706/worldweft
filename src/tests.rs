@@ -8,18 +8,17 @@ use crate::resource::time::Time;
 use crate::world::World;
 use std::time::Duration;
 
+#[derive(Component)]
 struct Position {
     x: i32,
     y: i32,
 }
 
+#[derive(Resource)]
 struct Score(u32);
 
-make_component!(Position);
-make_resource!(Score);
-
+#[derive(Event)]
 struct Damage(u32);
-make_event!(Damage);
 
 #[test]
 fn world_spawns_entities_and_updates_components() {

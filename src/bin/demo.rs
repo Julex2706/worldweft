@@ -7,18 +7,16 @@ use worldweft::prelude::*;
 
 // --- RoomNumber ---
 
-#[derive(Copy, Clone, Eq, PartialEq)]
+#[derive(Copy, Clone, Eq, PartialEq, Component)]
 struct Room(usize);
-make_component!(Room);
 
 // --- Position ---
 
-#[derive(Copy, Clone)]
+#[derive(Copy, Clone, Component)]
 struct Position {
     x: usize,
     y: usize,
 }
-make_component!(Position);
 impl Position {
     fn new(x: usize, y: usize) -> Self {
         Self { x, y }
@@ -86,6 +84,7 @@ impl fmt::Display for Direction {
 
 // --- Objects ---
 
+#[derive(Component)]
 struct Player {
     direction: Direction,
 }
@@ -95,20 +94,19 @@ impl Player {
     }
 }
 
+#[derive(Component)]
 struct Wall;
 
+#[derive(Component)]
 struct Goal;
-
-make_component!(Player, Wall, Goal);
 
 // --- Buttons ---
 
-#[derive(Copy, Clone)]
+#[derive(Copy, Clone, Component)]
 struct Button {
     direction: Direction,
     next_room: Room,
 }
-make_component!(Button);
 impl Button {
     fn new(direction: Direction, next: usize) -> Self {
         Self {
@@ -120,16 +118,17 @@ impl Button {
 
 // --- Resources ---
 
-#[derive(Copy, Clone, Eq, PartialEq)]
+#[derive(Copy, Clone, Eq, PartialEq, Resource)]
 enum GameState {
     Playing,
     Won,
     Waiting,
 }
 
+#[derive(Resource)]
 struct NumberOfRooms(usize);
 
-#[derive(Default)]
+#[derive(Default, Resource)]
 struct Konami {
     enabled: bool,
     wanted: Vec<Key>,
@@ -166,16 +165,13 @@ impl Konami {
     }
 }
 
-make_resource!(GameState, NumberOfRooms, Konami);
-
 // --- Events ---
 
-#[derive(Copy, Clone)]
+#[derive(Copy, Clone, Event)]
 struct ButtonPressed {
     direction: Direction,
     next_room: Room,
 }
-make_event!(ButtonPressed);
 impl ButtonPressed {
     fn new(direction: Direction, next: usize) -> Self {
         Self {
@@ -185,12 +181,14 @@ impl ButtonPressed {
     }
 }
 
+#[derive(Event)]
 struct GoalReached;
+#[derive(Event)]
 struct PlayerMoved;
+#[derive(Event)]
 struct QueueRedraw;
-
+#[derive(Event)]
 struct QueueRestart;
-make_event!(GoalReached, PlayerMoved, QueueRedraw, QueueRestart);
 
 // --- Stdout Helpers ---
 

@@ -16,6 +16,7 @@
 //! Directly modifying the public fields of these components bypasses the
 //! world's hierarchy management and can leave the relationships inconsistent.
 
+use worldweft_macros::Component;
 use crate::entity::Entity;
 
 /// Identifies the parent of an entity.
@@ -29,7 +30,7 @@ use crate::entity::Entity;
 /// entity management operations.
 ///
 /// Directly modifying [`parent`](Self::parent) bypasses this synchronization.
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, Component)]
 pub struct ChildOf {
     /// The entity's parent.
     ///
@@ -62,7 +63,7 @@ impl ChildOf {
 ///
 /// Directly modifying [`children`](Self::children) bypasses this
 /// synchronization.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Component)]
 pub struct Children {
     /// The entities that are children of this entity.
     ///
@@ -84,5 +85,3 @@ impl Children {
         &self.children
     }
 }
-
-make_component!(ChildOf, Children);
