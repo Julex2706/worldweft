@@ -210,12 +210,12 @@ impl SystemConfig {
     /// implicit combination mode.
     pub fn event_sent_and<E: Event>(
         &mut self,
-        f: impl Fn(&dyn Iterator<Item = &E>) -> bool + 'static,
+        f: impl Fn(&mut dyn Iterator<Item = &E>) -> bool + 'static,
     ) -> &mut Self {
         self.custom(move |world| {
             world
                 .get_resource::<Events>()
-                .is_some_and(|events| f(&events.read()))
+                .is_some_and(|events| events.has::<E>() && f(&mut events.read()))
         })
     }
 
@@ -314,6 +314,19 @@ pub trait RunIf<Marker>: IntoSystem<Marker> {
     /// The resulting configuration initially has no additional conditions,
     /// so the system runs whenever it is executed unless conditions are added.
     fn run_if(self) -> SystemConfig;
+}
+
+impl<Func> RunIf<fn()> for Func
+where
+    Func: IntoSystem<fn()>,
+{
+    fn run_if(self) -> SystemConfig {
+        SystemConfig {
+            system: Some(self.into_system()),
+            condition: SystemCondition::Always,
+            implicit: ImplicitCondition::And,
+        }
+    }
 }
 
 macro_rules! impl_into_system_config {
