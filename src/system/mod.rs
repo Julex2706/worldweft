@@ -21,7 +21,7 @@
 
 use crate::helpers::for_each;
 use crate::system::access::SystemAccess;
-use crate::system::param::SystemParam;
+use crate::system::param::SystemParamInternal;
 use crate::world::World;
 use std::rc::Rc;
 
@@ -68,7 +68,7 @@ where
 
 macro_rules! impl_into_system {
     ($($P:ident),+) => {
-        impl<Func, $($P: SystemParam),+> IntoSystem<fn($($P,)+)> for Func
+        impl<Func, $($P: SystemParamInternal),+> IntoSystem<fn($($P,)+)> for Func
         where
             Func: FnMut($($P),+) + 'static,
         {

@@ -20,10 +20,23 @@ use crate::system::access::SystemAccess;
 use crate::world::World;
 use std::rc::Rc;
 
-pub(super) trait SystemParam {
+pub(crate) mod private {
+    pub trait Sealed {}
+}
+
+pub(super) trait SystemParamInternal: SystemParam {
     fn access(access: &mut SystemAccess);
     fn get_param(world: &Rc<World>) -> Self;
 }
+
+/// A parameter type that provides a system with access to ECS data.
+///
+/// Implementations define the access requirements of the parameter and
+/// how it is retrieved from the [`World`] when the system runs.
+///
+/// The access requirements are used to detect conflicts between systems
+/// and ensure that their data access is compatible.
+pub trait SystemParam: private::Sealed {}
 
 pub mod res;
 

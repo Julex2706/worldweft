@@ -6,9 +6,8 @@
 use crate::cell::{Exclusive, Shared, Slot};
 use crate::component::Component;
 use crate::component::storage::ComponentStorage;
-use crate::entity::EntityData;
+use crate::entity::{Entity, EntityData};
 use crate::helpers::for_each;
-use crate::prelude::Entity;
 use crate::system::access::QueryCondition;
 use crate::system::param::query::shorter;
 use crate::world::World;
@@ -117,9 +116,7 @@ impl QueryData for () {
     type Mutability = ReadOnly;
     type State<'w> = ();
 
-    fn access(_: &mut Vec<(TypeId, bool)>) {
-
-    }
+    fn access(_: &mut Vec<(TypeId, bool)>) {}
 
     fn condition() -> QueryCondition {
         QueryCondition::True

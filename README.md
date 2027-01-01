@@ -967,7 +967,7 @@ The world is publicly constructible with `World::new()`, although applications n
 ### System module
 
 - `IntoSystem<Marker>` — converts supported functions and closures into systems.
-- `SystemParam` — implementation interface; not a public extension point.
+- `SystemParamInternal` — implementation interface; not a public extension point.
 - `Res<T>` and `ResMut<T>`
 - `Query<D, F = ()>`
 - `With<T>` and `Without<T>`

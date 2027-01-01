@@ -10,11 +10,12 @@
 
 use super::query::Matches;
 use crate::entity::Entity;
-use crate::prelude::World;
 use crate::system::access::{ParamAccess, SystemAccess};
-use crate::system::param::SystemParam;
+use crate::system::param::private::Sealed;
 use crate::system::param::query::data::QueryData;
 use crate::system::param::query::filter::QueryFilter;
+use crate::system::param::{SystemParam, SystemParamInternal};
+use crate::world::World;
 use std::any::type_name;
 use std::marker::PhantomData;
 use std::ops::{Deref, DerefMut};
@@ -67,7 +68,9 @@ impl<D: QueryData, F: QueryFilter> DerefMut for Single<D, F> {
     }
 }
 
-impl<D: QueryData, F: QueryFilter> SystemParam for Single<D, F> {
+impl<D: QueryData, F: QueryFilter> Sealed for Single<D, F> {}
+impl<D: QueryData, F: QueryFilter> SystemParam for Single<D, F> {}
+impl<D: QueryData, F: QueryFilter> SystemParamInternal for Single<D, F> {
     fn access(access: &mut SystemAccess) {
         access.push(ParamAccess::of_query::<D, F>());
     }

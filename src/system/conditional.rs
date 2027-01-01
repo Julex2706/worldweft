@@ -24,12 +24,10 @@
 
 use super::{IntoSystem, System};
 use crate::helpers::for_each;
-use crate::prelude::Events;
-use crate::system::param::SystemParam;
+use crate::resource::events::Events;
+use crate::system::param::SystemParamInternal;
 use crate::world::World;
 use crate::{Event, Resource};
-use std::any::TypeId;
-use std::ops::Deref;
 
 #[derive(Default)]
 enum SystemCondition {
@@ -210,8 +208,15 @@ impl SystemConfig {
     ///
     /// Combines this condition with existing conditions using the current
     /// implicit combination mode.
-    pub fn event_sent_and<E: Event>(&mut self, f: impl Fn(&dyn Iterator<Item = &E>) -> bool + 'static) -> &mut Self {
-        self.custom(move |world| world.get_resource::<Events>().is_some_and(|events| f(&events.read())))
+    pub fn event_sent_and<E: Event>(
+        &mut self,
+        f: impl Fn(&dyn Iterator<Item = &E>) -> bool + 'static,
+    ) -> &mut Self {
+        self.custom(move |world| {
+            world
+                .get_resource::<Events>()
+                .is_some_and(|events| f(&events.read()))
+        })
     }
 
     /// Adds the negation of a group of conditions.
@@ -313,7 +318,7 @@ pub trait RunIf<Marker>: IntoSystem<Marker> {
 
 macro_rules! impl_into_system_config {
     ($($P:ident),+) => {
-        impl<Func, $($P: SystemParam),+> RunIf<fn($($P,)+)> for Func
+        impl<Func, $($P: SystemParamInternal),+> RunIf<fn($($P,)+)> for Func
         where
             Func: IntoSystem<fn($($P,)+)>,
         {

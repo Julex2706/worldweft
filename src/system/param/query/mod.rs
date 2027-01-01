@@ -7,8 +7,9 @@
 //! accessed immutably or mutably. Query filters impose additional requirements
 //! on matching entities without contributing data to the query result.
 //!
-//! [`With`] and [`Without`] filter entities based on component presence or
-//! absence. [`Or`](or::Or) and [`Xor`](or::Xor) combine filters, matching
+//! [`With`](filter::With) and [`Without`](filter::Without) filter entities
+//! based on component presence or absence.
+//! [`Or`](or::Or) and [`Xor`](or::Xor) combine filters, matching
 //! entities when either filter or exactly one filter, respectively, matches.
 //!
 //! With the `or_data` feature enabled, [`Or`](or::Or) can also combine two
@@ -25,12 +26,13 @@
 use self::filter::QueryFilter;
 use crate::entity::{Entity, EntityData};
 use crate::system::access::{ParamAccess, SystemAccess};
-use crate::system::param::SystemParam;
+use crate::system::param::{SystemParam, SystemParamInternal};
 use crate::system::param::query::data::{QueryDataMut, QueryData};
 use crate::world::World;
 use std::marker::PhantomData;
 use std::rc::Rc;
 use std::slice;
+use crate::system::param::private::Sealed;
 
 /// Provides access to entities matching specified query data and filters.
 ///
@@ -42,8 +44,8 @@ use std::slice;
 /// to the returned query data. It defaults to `()`, which imposes no
 /// additional filtering.
 ///
-/// Use [`With`] and [`Without`] to match entities based on component
-/// presence or absence.
+/// Use [`With`](filter::With) and [`Without`](filter::Without) to match
+/// entities based on component presence or absence.
 ///
 /// Queries can retrieve data for individual entities or iterate over all
 /// matching entities. Mutable access is available when `D` supports mutable
@@ -149,7 +151,9 @@ impl<D: QueryDataMut, F: QueryFilter> Query<D, F> {
     }
 }
 
-impl<D: QueryData, F: QueryFilter> SystemParam for Query<D, F> {
+impl<D: QueryData, F: QueryFilter> Sealed for Query<D, F> {}
+impl<D: QueryData, F: QueryFilter> SystemParam for Query<D, F> {}
+impl<D: QueryData, F: QueryFilter> SystemParamInternal for Query<D, F> {
     fn access(access: &mut SystemAccess) {
         access.push(ParamAccess::of_query::<D, F>());
     }

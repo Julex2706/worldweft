@@ -19,11 +19,13 @@
 //! Resource insertions and removals are deferred in the same way. Primitive
 //! resources cannot be inserted or removed through deferred commands.
 
+use crate::component::Component;
 use crate::entity::Entity;
-use crate::prelude::{Component, Events, Exit, Input, Time};
-use crate::resource::Resource;
-use crate::system::access::SystemAccess;
-use crate::system::param::SystemParam;
+use crate::resource::{Resource, events::Events, exit::Exit, input::Input, time::Time};
+use crate::system::{
+    access::SystemAccess,
+    param::{SystemParam, SystemParamInternal, private::Sealed},
+};
 use crate::world::World;
 use std::any::TypeId;
 use std::cell::RefCell;
@@ -130,7 +132,9 @@ impl Commands {
     }
 }
 
-impl SystemParam for Commands {
+impl Sealed for Commands {}
+impl SystemParam for Commands {}
+impl SystemParamInternal for Commands {
     fn access(_: &mut SystemAccess) {}
 
     fn get_param(world: &Rc<World>) -> Self {
