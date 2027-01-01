@@ -17,7 +17,7 @@ Worldweft provides generational entities, typed components and resources, system
 - **Keyboard input** tracks pressed keys, transitions, typed characters, and modifiers.
 - **Deterministic execution** supports fixed frame deltas and scripted input.
 - **Plugins** organize reusable application setup.
-- **Conditional systems** support logical AND, OR, and NOT conditions, including custom predicates with read-only world access.
+- **Conditional systems** support logical AND, OR, NOT, and NOR conditions, including custom predicates with read-only world access.
 - **Terminal support** includes raw mode, keyboard enhancement, and terminal cleanup.
 
 ## Cargo features
@@ -352,14 +352,12 @@ fn update_game() {
 fn main() {
   let mut app = App::new();
 
-  let mut system = update_game.run_if();
-
-  system.has_resource::<GameActive>();
-  system.not(|condition| {
-    condition.event_sent::<GameOver>();
-  });
-
-  app.add_system(system);
+  app.add_system(
+    update_game
+            .run_if()
+            .has_resource::<GameActive>()
+            .not(|condition| condition.event_sent::<GameOver>()),
+  );
 }
 ```
 
@@ -370,6 +368,15 @@ fn main() {
 - `event_sent::<E>()` — checks whether readable events of type `E` are present.
 - `event_sent_and::<E>(predicate)` — checks whether readable events of type `E` satisfy a predicate. The predicate receives an iterator over `&E`.
 - `custom(condition)` — adds a custom condition receiving immutable access to `World`.
+
+#### Condition combinators
+
+Conditions added directly are combined with AND by default. Group closures return a `SystemConfig`.
+
+- `all(group)` — combines the group with AND.
+- `any(group)` — combines the group with OR.
+- `not(group)` — negates an AND-combined group.
+- `nor(group)` — negates an OR-combined group.
 
 ### Resource parameters
 
@@ -984,6 +991,7 @@ The world is publicly constructible with `World::new()`, although applications n
 - `SystemConfig::all(conditions)`
 - `SystemConfig::any(conditions)`
 - `SystemConfig::not(conditions)`
+- `SystemConfig::nor(conditions)`
 - `SystemConfig::has_resource_and::<R>(predicate)`
 - `SystemConfig::event_sent_and::<E>(predicate)`
 

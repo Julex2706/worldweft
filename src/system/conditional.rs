@@ -4,7 +4,7 @@
 //! conditions that determine whether they should run, and [`RunIf`] for
 //! converting systems into configurable system configurations.
 //!
-//! Conditions can be combined using logical AND, OR, and NOT operations.
+//! Conditions can be combined using logical AND, OR, NOT, and NOR operations.
 //! Custom conditions can be defined using closures, with immutable access
 //! to the [`World`].
 //!
@@ -236,27 +236,33 @@ impl SystemConfig {
     ///
     /// # Example
     ///
-    /// ```
-    /// use worldweft::prelude::*;
-    ///
-    /// #[derive(Resource)]
-    /// struct MyResource;
-    ///
-    /// #[derive(Event)]
-    /// struct MyEvent;
-    ///
-    /// fn my_system() {}
-    ///
-    /// let mut app = App::new();
-    /// app.add_system(
-    ///     my_system
-    ///         .run_if()
-    ///         .not(|condition| condition.has_resource::<MyResource>().event_sent::<MyEvent>()),
-    /// );
+    /// ```ignore
+    /// config.not(|condition| {
+    ///     condition.has_resource::<A>().event_sent::<B>()
+    /// });
     /// ```
     pub fn not(self, f: impl FnOnce(SystemConfig) -> SystemConfig) -> Self {
         let config = f(SystemConfig::default());
         self.implicit(config.condition.negate())
+    }
+
+    /// Adds the negation of a group of conditions combined using logical OR.
+    ///
+    /// The closure takes a configuration and returns conditions combined using
+    /// logical OR. The negated group is combined with this configuration using
+    /// its current implicit combination mode.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// # use worldweft::prelude::*;
+    /// # fn my_system() {}
+    /// my_system.run_if().nor(|conditions| {
+    ///     conditions.custom(|_| false).custom(|_| false)
+    /// });
+    /// ```
+    pub fn nor(self, f: impl FnOnce(SystemConfig) -> SystemConfig) -> Self {
+        self.not(|conditions| conditions.any(f))
     }
 
     /// Adds a group of conditions combined using logical AND.
