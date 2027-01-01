@@ -464,7 +464,7 @@ impl<const N: usize> StartupPlugin<N> {
             })
             .expect("player is available");
 
-        for (mut player, mut position) in players.iter_mut() {
+        for (mut player, mut position) in &mut players {
             player.direction = Up;
             *position = player_pos;
         }
@@ -512,19 +512,19 @@ impl RenderPlugin {
         let mut rooms = (0..number_of_rooms.0)
             .map(|i| vec![vec![(Characters::get_floor(), Color::of(i)); room_width]; room_height])
             .collect::<Vec<_>>();
-        for (position, room_number) in walls.iter() {
+        for (position, room_number) in &walls {
             rooms[room_number.0][position.y][position.x] =
                 (Wall::get_char(), room_number.get_color());
         }
-        for (position, room_number) in goals.iter() {
+        for (position, room_number) in &goals {
             rooms[room_number.0][position.y][position.x] =
                 (Goal::get_char(), room_number.get_color());
         }
-        for (position, room_number, button) in buttons.iter() {
+        for (position, room_number, button) in &buttons {
             rooms[room_number.0][position.y][position.x] =
                 (button.get_char(), button.get_to_room_color());
         }
-        for (position, room_number, player) in players.iter() {
+        for (position, room_number, player) in &players {
             rooms[room_number.0][position.y][position.x] =
                 (player.get_char(), room_number.get_player_color());
         }
@@ -672,7 +672,7 @@ impl LogicPlugin {
                 continue;
             }
 
-            for (mut player, room, mut position) in players.iter_mut() {
+            for (mut player, room, mut position) in &mut players {
                 if next_room != *room {
                     continue;
                 }
