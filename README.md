@@ -1025,8 +1025,8 @@ Use ordinary Rust types for game data, systems for behavior, resources for share
 Worldweft is dual-licensed under either:
 
 - Apache License, Version 2.0
-  [LICENSE-APACHE](LICENSE-APACHE) or <https://www.apache.org/licenses/LICENSE-2.0>
+  [LICENSE-APACHE](worldweft_macros/LICENSE-APACHE) or <https://www.apache.org/licenses/LICENSE-2.0>
 - MIT License
-  [LICENSE-MIT](LICENSE-MIT) or <https://opensource.org/licenses/MIT>
+  [LICENSE-MIT](worldweft_macros/LICENSE-MIT) or <https://opensource.org/licenses/MIT>
 
 Use either license at your option.
