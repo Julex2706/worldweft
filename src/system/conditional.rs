@@ -13,6 +13,11 @@
 //! ```
 //! use worldweft::prelude::*;
 //!
+//! # #[derive(Resource)]
+//! # struct MyResource;
+//! # #[derive(Event)]
+//! struct MyEvent;
+//!
 //! fn my_system() {}
 //!
 //! my_system.run_if()

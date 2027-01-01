@@ -16,7 +16,7 @@ fn derive_marker(input: TokenStream, trait_name: &str) -> TokenStream {
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
 
     let crate_path = match crate_name("worldweft") {
-        Ok(FoundCrate::Itself) => quote!(crate),
+        Ok(FoundCrate::Itself) => quote!(::worldweft),
         Ok(FoundCrate::Name(name)) => {
             let name = syn::Ident::new(&name.replace('-', "_"), proc_macro2::Span::call_site());
             quote!(::#name)
