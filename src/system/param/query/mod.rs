@@ -18,21 +18,22 @@
 //! default.
 //!
 //! Queries can retrieve data for individual entities, check whether an
-//! entity matches, or iterate over all matching entities. Mutable access
-//! is available when the query data supports it.
+//! entity matches, or iterate over all matching entities using `iter` or
+//! `iter_mut`. Queries can also be iterated with `&query` or `&mut query`.
+//! Mutable access is available when the query data supports it.
 //!
 //! The iteration order is unspecified.
 
 use self::filter::QueryFilter;
 use crate::entity::{Entity, EntityData};
 use crate::system::access::{ParamAccess, SystemAccess};
+use crate::system::param::private::Sealed;
+use crate::system::param::query::data::{QueryData, QueryDataMut};
 use crate::system::param::{SystemParam, SystemParamInternal};
-use crate::system::param::query::data::{QueryDataMut, QueryData};
 use crate::world::World;
 use std::marker::PhantomData;
 use std::rc::Rc;
 use std::slice;
-use crate::system::param::private::Sealed;
 
 /// Provides access to entities matching specified query data and filters.
 ///
@@ -99,10 +100,8 @@ impl<D: QueryData, F: QueryFilter> Query<D, F> {
     /// filter requirements.
     ///
     /// The iteration order is unspecified.
-    pub fn iter(&self) -> impl Iterator<Item = D::Item<'_>> {
-        let matches = Matches::<D, F>::new(&self.world);
-        let state = matches.data;
-        matches.map(move |slot| D::fetch(state, slot))
+    pub fn iter(&self) -> QueryIter<'_, D, F> {
+        self.into_iter()
     }
 
     /// Returns the number of entities matching the query.
@@ -144,10 +143,8 @@ impl<D: QueryDataMut, F: QueryFilter> Query<D, F> {
     ///
     /// This method is available only when the query data supports mutable
     /// access.
-    pub fn iter_mut(&mut self) -> impl Iterator<Item = D::ItemMut<'_>> {
-        let matches = Matches::<D, F>::new(&self.world);
-        let state = matches.data;
-        matches.map(move |slot| D::fetch_mut(state, slot))
+    pub fn iter_mut(&mut self) -> QueryIterMut<'_, D, F> {
+        self.into_iter()
     }
 }
 
@@ -235,6 +232,64 @@ impl<D: QueryData, F: QueryFilter> Iterator for Matches<'_, D, F> {
             if D::matches(self.data, slot) && F::matches(self.filter, slot) {
                 return Some(slot);
             }
+        }
+    }
+}
+
+/// An iterator over the data of entities matching a query.
+///
+/// Each item borrows the query's world for `'w`. The iteration order is
+/// unspecified. This type is returned by [`Query::iter`] and by iterating
+/// over a shared reference to a [`Query`].
+pub struct QueryIter<'w, D: QueryData, F: QueryFilter> {
+    matches: Matches<'w, D, F>,
+}
+
+impl<'w, D: QueryData, F: QueryFilter> Iterator for QueryIter<'w, D, F> {
+    type Item = D::Item<'w>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let slot = self.matches.next()?;
+        Some(D::fetch(self.matches.data, slot))
+    }
+}
+
+/// An iterator over mutable data for entities matching a query.
+///
+/// Each item provides mutable query data borrowed for `'w`. The iteration
+/// order is unspecified. This type is returned by [`Query::iter_mut`] and by
+/// iterating over a mutable reference to a [`Query`].
+pub struct QueryIterMut<'w, D: QueryDataMut, F: QueryFilter> {
+    matches: Matches<'w, D, F>,
+}
+
+impl<'w, D: QueryDataMut, F: QueryFilter> Iterator for QueryIterMut<'w, D, F> {
+    type Item = D::ItemMut<'w>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let slot = self.matches.next()?;
+        Some(D::fetch_mut(self.matches.data, slot))
+    }
+}
+
+impl<'w, D: QueryData, F: QueryFilter> IntoIterator for &'w Query<D, F> {
+    type Item = D::Item<'w>;
+    type IntoIter = QueryIter<'w, D, F>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        QueryIter {
+            matches: Matches::new(&self.world),
+        }
+    }
+}
+
+impl<'w, D: QueryDataMut, F: QueryFilter> IntoIterator for &'w mut Query<D, F> {
+    type Item = D::ItemMut<'w>;
+    type IntoIter = QueryIterMut<'w, D, F>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        QueryIterMut {
+            matches: Matches::new(&self.world),
         }
     }
 }

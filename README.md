@@ -500,6 +500,19 @@ fn movable_enemies(
 | `get_mut(entity)` | Returns mutable query data when supported. |
 | `iter_mut()` | Iterates over mutable query data when supported. |
 
+Queries also implement `IntoIterator` for shared and mutable references, so
+you can use them directly in `for` loops:
+
+```rust
+for position in &positions {
+    println!("{}, {}", position.x, position.y);
+}
+
+for mut position in &mut positions {
+    position.x += 1;
+}
+```
+
 Do not rely on iteration order. Queries use available component storage for efficient candidate selection.
 
 ## Single-entity access
