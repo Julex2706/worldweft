@@ -26,11 +26,13 @@ use worldweft_macros::Resource;
 /// its main execution loop.
 #[derive(Debug, Resource)]
 pub struct Exit {
+    /// Whether application termination has been requested.
     requested: bool,
 }
 
 impl Exit {
-    pub(crate) fn new() -> Self {
+    /// Creates an exit resource with termination not yet requested.
+    pub fn new() -> Self {
         Self { requested: false }
     }
 

@@ -28,8 +28,15 @@ use worldweft_macros::Resource;
 /// and [`ResMut`](crate::system::param::res::ResMut).
 #[derive(Debug, Resource)]
 pub struct Time {
+    /// Duration of the most recent application update.
     delta: Duration,
+
+    /// Total duration accumulated across application updates.
     elapsed: Duration,
+
+    /// Instant at which the previous real-time update was measured.
+    ///
+    /// Used to calculate the next update's delta.
     last_update: Instant,
 }
 
@@ -37,7 +44,7 @@ impl Time {
     /// Creates a time resource with zero durations.
     ///
     /// Initializes the clock used to measure the next update.
-    pub(crate) fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             delta: Duration::ZERO,
             elapsed: Duration::ZERO,

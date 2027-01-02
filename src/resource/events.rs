@@ -45,11 +45,15 @@ pub trait Event: 'static {}
 /// [`Res`](crate::system::param::res::Res) or [`ResMut`](crate::system::param::res::ResMut).
 #[derive(Resource)]
 pub struct Events {
+    /// Event queues indexed by their event type's [`TypeId`].
+    ///
+    /// Each queue stores pending and currently readable events.
     queues: HashMap<TypeId, Box<dyn ErasedQueue>>,
 }
 
 impl Events {
-    pub(crate) fn new() -> Self {
+    /// Creates an empty event resource.
+    pub fn new() -> Self {
         Self {
             queues: HashMap::new(),
         }
@@ -100,6 +104,10 @@ impl Events {
         self.read::<T>().next().is_some()
     }
 
+    /// Advances all event queues.
+    ///
+    /// Clears the previously readable events and moves pending events into
+    /// the readable queues.
     pub(crate) fn advance(&mut self) {
         for queue in self.queues.values_mut() {
             queue.advance();
@@ -107,14 +115,23 @@ impl Events {
     }
 }
 
+/// Stores pending and readable events of a single type.
 struct EventQueue<T: Event> {
+    /// Events waiting to become readable during the next queue advancement.
     pending: Vec<T>,
+    /// Events currently available for reading.
     readable: Vec<T>,
 }
 
+/// Provides type-erased access to event queues.
 trait ErasedQueue {
+    /// Advances the queue, replacing its readable events with pending events.
     fn advance(&mut self);
+
+    /// Returns this queue as `Any` for type-checked downcasting.
     fn as_any(&self) -> &dyn Any;
+
+    /// Returns this queue as mutable `Any` for type-checked downcasting.
     fn as_any_mut(&mut self) -> &mut dyn Any;
 }
 

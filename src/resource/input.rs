@@ -44,19 +44,39 @@ use worldweft_macros::Resource;
 /// taps and automatically released during the next update.
 #[derive(Debug, Resource)]
 pub struct Input {
+    /// Keys currently held down.
+    ///
+    /// Character keys are normalized to lowercase.
     down: HashSet<Key>,
+
+    /// Keys that transitioned from released to pressed during the latest update.
     just_pressed: HashSet<Key>,
+
+    /// Keys that transitioned from pressed to released during the latest update.
     just_released: HashSet<Key>,
+
+    /// Modifier keys reported by press and repeat events during the latest update.
     modifiers: KeyModifiers,
+
+    /// Characters typed during the latest update, preserving their original case.
+    ///
+    /// Characters received with Control or Alt modifiers are excluded.
     typed: String,
+
+    /// Whether the input source reports key release events.
     release_events: bool,
+
+    /// Keys awaiting automatic release during the next update.
     tapped: Vec<Key>,
 }
 
 impl Input {
     // --- Construction ---
 
-    pub(crate) fn new() -> Self {
+    /// Creates an input resource with no keys pressed and no typed characters.
+    ///
+    /// Key release events are initially assumed to be unavailable.
+    pub fn new() -> Self {
         Self {
             down: HashSet::new(),
             just_pressed: HashSet::new(),
@@ -162,10 +182,20 @@ impl Input {
 
     // --- Updating ---
 
+    /// Sets whether the input source reports key release events.
+    ///
+    /// When disabled, key presses are treated as taps and automatically released
+    /// during the next update. Receiving a release event enables release-event
+    /// tracking.
     pub(crate) fn set_release_events(&mut self, reported: bool) {
         self.release_events = reported;
     }
 
+    /// Updates the input state using the keyboard events received for this frame.
+    ///
+    /// Clears the previous frame's transitions, typed characters, and modifiers.
+    /// Processes pending tap releases before the new events, then updates pressed
+    /// keys, transitions, typed characters, and modifiers.
     pub(crate) fn update(&mut self, events: Vec<KeyEvent>) {
         self.just_pressed.clear();
         self.just_released.clear();
@@ -203,12 +233,18 @@ impl Input {
         }
     }
 
+    /// Marks a key as pressed.
+    ///
+    /// Records a press transition only if the key was not already pressed.
     fn press(&mut self, key: Key) {
         if self.down.insert(key) {
             self.just_pressed.insert(key);
         }
     }
 
+    /// Marks a key as released.
+    ///
+    /// Records a release transition only if the key was previously pressed.
     fn release(&mut self, key: Key) {
         if self.down.remove(&key) {
             self.just_released.insert(key);
@@ -216,6 +252,9 @@ impl Input {
     }
 }
 
+/// Normalizes character keys to lowercase.
+///
+/// Other key codes are returned unchanged.
 fn normalize(key: Key) -> Key {
     match key {
         Key::Char(c) => Key::Char(c.to_ascii_lowercase()),

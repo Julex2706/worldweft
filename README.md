@@ -1015,6 +1015,10 @@ The world is publicly constructible with `World::new()`, although applications n
 - `#[derive(Event)]` — implements `Event`.
 - `Events`
 - `Exit`
+- `Time::new() -> Time`
+- `Input::new() -> Input`
+- `Events::new() -> Events`
+- `Exit::new() -> Exit`
 
 ### System module
 
