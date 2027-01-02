@@ -158,7 +158,7 @@ impl SystemAccess {
             for b in &self.params[i + 1..] {
                 if a.conflicts(b) {
                     panic!(
-                        "systems `{}` and `{}` have conflicting parameter access"
+                        "systems `{}` and `{}` have conflicting parameter access",
                         a.name, b.name,
                     );
                 }
