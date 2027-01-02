@@ -673,9 +673,6 @@ Hierarchy components represent both sides of a relationship:
 
 Both components provide read-only access through `parent()` and `children()`.
 
-Directly modifying these public fields does not synchronize the opposite component. Prefer
-`EntityCommands::with_children` or world component operations.
-
 The world maintains reciprocal relationships:
 
 - Inserting `ChildOf` attaches a child to the new parent and detaches it from the previous parent.

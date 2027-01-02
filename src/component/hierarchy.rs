@@ -12,9 +12,6 @@
 //! operations. This includes keeping both sides synchronized when entities
 //! are reparented, when hierarchy components are removed, and when entities
 //! are despawned.
-//!
-//! Directly modifying the public fields of these components bypasses the
-//! world's hierarchy management and can leave the relationships inconsistent.
 
 use worldweft_macros::Component;
 use crate::entity::Entity;
@@ -28,15 +25,9 @@ use crate::entity::Entity;
 /// The [`World`](crate::world::World) keeps these components synchronized
 /// when hierarchy relationships are modified through its component and
 /// entity management operations.
-///
-/// Directly modifying [`parent`](Self::parent) bypasses this synchronization.
 #[derive(Debug, Copy, Clone, Component)]
 pub struct ChildOf {
     /// The entity's parent.
-    ///
-    /// This entity must be alive and cannot be the entity that owns this
-    /// `ChildOf` component. The world also prevents relationships that would
-    /// create a cycle in the hierarchy.
     pub(crate) parent: Entity,
 }
 impl ChildOf {
@@ -60,16 +51,9 @@ impl ChildOf {
 /// The [`World`](crate::world::World) keeps these components synchronized
 /// when hierarchy relationships are modified through its component and
 /// entity management operations.
-///
-/// Directly modifying [`children`](Self::children) bypasses this
-/// synchronization.
 #[derive(Debug, Clone, Component)]
 pub struct Children {
     /// The entities that are children of this entity.
-    ///
-    /// Each entity must be alive, must be distinct, and cannot be the entity
-    /// that owns this `Children` component. The world also prevents
-    /// relationships that would create a cycle in the hierarchy.
     pub(crate) children: Vec<Entity>,
 }
 impl Children {
