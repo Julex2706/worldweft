@@ -1,8 +1,22 @@
+//! Derive macros for Worldweft marker traits.
+//!
+//! Provides [`Component`], [`Resource`], and [`Event`], which generate
+//! implementations of the corresponding marker traits from the `worldweft`
+//! crate.
+
 use proc_macro::TokenStream;
 use proc_macro_crate::{FoundCrate, crate_name};
 use quote::quote;
 use syn::{DeriveInput, parse_macro_input};
 
+/// Generates an implementation of a Worldweft marker trait for the input type.
+///
+/// Parses the input as a [`syn::DeriveInput`] and generates an implementation
+/// of the specified trait. The implementation is restricted to `'static`
+/// instantiations of the type.
+///
+/// Resolves the `worldweft` crate path from the consuming crate's dependencies,
+/// including renamed dependencies.
 fn derive_marker(input: TokenStream, trait_name: &str) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
 
@@ -39,16 +53,28 @@ fn derive_marker(input: TokenStream, trait_name: &str) -> TokenStream {
     .into()
 }
 
+/// Implements the `Component` marker trait for the annotated type.
+///
+/// The generated implementation applies only to `'static`
+/// instantiations of the type.
 #[proc_macro_derive(Component)]
 pub fn derive_component(input: TokenStream) -> TokenStream {
     derive_marker(input, "Component")
 }
 
+/// Implements the `Resource` marker trait for the annotated type.
+///
+/// The generated implementation applies only to `'static`
+/// instantiations of the type.
 #[proc_macro_derive(Resource)]
 pub fn derive_resource(input: TokenStream) -> TokenStream {
     derive_marker(input, "Resource")
 }
 
+/// Implements the `Event` marker trait for the annotated type.
+///
+/// The generated implementation applies only to `'static`
+/// instantiations of the type.
 #[proc_macro_derive(Event)]
 pub fn derive_event(input: TokenStream) -> TokenStream {
     derive_marker(input, "Event")
