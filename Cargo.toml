@@ -26,7 +26,7 @@ path = "src/bin/demo.rs"
 
 [dependencies]
 crossterm = "0.29.0"
-worldweft_macros = { path = "worldweft_macros", version = "0.1.0" }
+worldweft_macros = { path = "worldweft_macros", version = "0.1.1" }
 
 [features]
 default = []

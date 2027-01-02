@@ -73,6 +73,16 @@ impl<D: QueryData, F: QueryFilter> Query<D, F> {
         Some(D::fetch(state, slot))
     }
 
+    /// Returns the query data if exactly one entity matches the query.
+    ///
+    /// Returns `None` if no entity matches or if multiple entities match.
+    pub fn single(&self) -> Option<D::Item<'_>> {
+        let mut iterator = self.iter();
+        let single = iterator.next()?;
+        iterator.next()?;
+        Some(single)
+    }
+
     /// Returns the query data for each provided entity that matches the query.
     ///
     /// Entities that are not alive or do not match the query are omitted from
@@ -130,6 +140,19 @@ impl<D: QueryDataMut, F: QueryFilter> Query<D, F> {
     pub fn get_mut(&mut self, id: Entity) -> Option<D::ItemMut<'_>> {
         let (state, slot) = locate::<D, F>(&self.world, id)?;
         Some(D::fetch_mut(state, slot))
+    }
+
+    /// Returns mutable query data if exactly one entity matches the query.
+    ///
+    /// Returns `None` if no entity matches or if multiple entities match.
+    ///
+    /// This method is available only when the query data supports mutable
+    /// access.
+    pub fn single_mut(&mut self) -> Option<D::ItemMut<'_>> {
+        let mut iterator = self.iter_mut();
+        let single = iterator.next()?;
+        iterator.next()?;
+        Some(single)
     }
 
     /// Returns an iterator over mutable query data for all entities matching

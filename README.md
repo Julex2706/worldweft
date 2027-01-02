@@ -2,7 +2,9 @@
 
 A lightweight entity-component-system (ECS) library for terminal text games, written in Rust.
 
-Worldweft provides generational entities, typed components and resources, systems, filtered queries, deferred world commands, entity hierarchies, typed events, keyboard input, frame timing, plugins, and a terminal application loop. Rendering and game-specific logic remain the responsibility of the application.
+Worldweft provides generational entities, typed components and resources, systems, filtered queries, deferred world
+commands, entity hierarchies, typed events, keyboard input, frame timing, plugins, and a terminal application loop.
+Rendering and game-specific logic remain the responsibility of the application.
 
 ## Features
 
@@ -17,7 +19,8 @@ Worldweft provides generational entities, typed components and resources, system
 - **Keyboard input** tracks pressed keys, transitions, typed characters, and modifiers.
 - **Deterministic execution** supports fixed frame deltas and scripted input.
 - **Plugins** organize reusable application setup.
-- **Conditional systems** support logical AND, OR, NOT, and NOR conditions, including custom predicates with read-only world access.
+- **Conditional systems** support logical AND, OR, NOT, and NOR conditions, including custom predicates with read-only
+  world access.
 - **Terminal support** includes raw mode, keyboard enhancement, and terminal cleanup.
 
 ## Cargo features
@@ -52,32 +55,33 @@ struct Player;
 
 #[derive(Component)]
 struct Position {
-  x: i32,
-  y: i32,
+    x: i32,
+    y: i32,
 }
 
 fn setup(world: &mut World) {
-  world
-          .spawn()
-          .insert(Player)
-          .insert(Position { x: 4, y: 2 });
+    world
+        .spawn()
+        .insert(Player)
+        .insert(Position { x: 4, y: 2 });
 }
 
 fn report_player(player: Single<&Position, With<Player>>) {
-  println!("Player position: ({}, {})", player.x, player.y);
+    println!("Player position: ({}, {})", player.x, player.y);
 }
 
 fn main() {
-  let mut app = App::new();
+    let mut app = App::new();
 
-  app.add_startup(setup)
-          .add_system(report_player);
+    app.add_startup(setup)
+        .add_system(report_player);
 
-  app.run_frames(1);
+    app.run_frames(1);
 }
 ```
 
-`setup` runs once before the first frame's systems. `report_player` receives the unique entity carrying `Player`. `Single` panics if no entity or more than one entity matches.
+`setup` runs once before the first frame's systems. `report_player` receives the unique entity carrying `Player`.
+`Single` panics if no entity or more than one entity matches.
 
 For a terminal application, use `run()` instead of `run_frames(1)`:
 
@@ -92,23 +96,24 @@ fn main() -> std::io::Result<()> {
 
 ## Core concepts
 
-| Concept | Purpose |
-|---|---|
-| `App` | Owns the world, registers application logic, and advances frames. |
-| `World` | Stores entities, components, and resources. |
-| `Entity` | A lightweight, generational entity identifier. |
-| `Component` | Data attached to an entity. |
-| `Resource` | Application-wide data stored once per type. |
-| `System` | A function or closure operating through typed parameters. |
-| `Query` | Retrieves entities matching data and filter specifications. |
-| `Commands` | Queues structural world changes until the frame ends. |
-| `Events` | Stores typed events across frame boundaries. |
-| `Plugin` | Encapsulates reusable application setup. |
-| `SystemConfig` | Configures a system with conditions controlling its execution. |
+| Concept        | Purpose                                                           |
+|----------------|-------------------------------------------------------------------|
+| `App`          | Owns the world, registers application logic, and advances frames. |
+| `World`        | Stores entities, components, and resources.                       |
+| `Entity`       | A lightweight, generational entity identifier.                    |
+| `Component`    | Data attached to an entity.                                       |
+| `Resource`     | Application-wide data stored once per type.                       |
+| `System`       | A function or closure operating through typed parameters.         |
+| `Query`        | Retrieves entities matching data and filter specifications.       |
+| `Commands`     | Queues structural world changes until the frame ends.             |
+| `Events`       | Stores typed events across frame boundaries.                      |
+| `Plugin`       | Encapsulates reusable application setup.                          |
+| `SystemConfig` | Configures a system with conditions controlling its execution.    |
 
 ## Application lifecycle
 
-Create an application with `App::new()`. It initializes a world and the built-in `Time`, `Input`, `Events`, and `Exit` resources.
+Create an application with `App::new()`. It initializes a world and the built-in `Time`, `Input`, `Events`, and `Exit`
+resources.
 
 ```rust
 use worldweft::prelude::*;
@@ -145,7 +150,8 @@ This means:
 
 `App::add_startup` registers a `fn(&mut World)` function. Startup functions run once during the first update.
 
-`App::add_system` registers a function or closure with supported system parameters. Systems execute in registration order.
+`App::add_system` registers a function or closure with supported system parameters. Systems execute in registration
+order.
 
 `App::insert_resource` inserts or replaces a resource:
 
@@ -163,7 +169,8 @@ app.insert_resource(Score(0));
 
 ### Frame pacing
 
-`App::set_frame_duration(Duration)` controls pacing for `run()`. The default is 50 milliseconds. If a frame completes early, the loop sleeps for the remaining time. It does not affect `update()` or `run_frames()`.
+`App::set_frame_duration(Duration)` controls pacing for `run()`. The default is 50 milliseconds. If a frame completes
+early, the loop sleeps for the remaining time. It does not affect `update()` or `run_frames()`.
 
 `App::set_fixed_delta(Some(duration))` makes every update advance `Time` by exactly that duration:
 
@@ -194,7 +201,8 @@ app.feed_input("Hello");
 app.feed_events([]);
 ```
 
-An empty batch creates an idle frame. Scripted input takes precedence over terminal events. Input pressed in the previous frame is released on the next update when a source does not provide real release events.
+An empty batch creates an idle frame. Scripted input takes precedence over terminal events. Input pressed in the
+previous frame is released on the next update when a source does not provide real release events.
 
 ## Entities and components
 
@@ -202,7 +210,8 @@ An empty batch creates an idle frame. Scripted input takes precedence over termi
 
 An `Entity` is a copyable identifier containing a private slot index and generation.
 
-If an entity is despawned, its slot may be reused with a new generation. An identifier for the old entity does not become valid again.
+If an entity is despawned, its slot may be reused with a new generation. An identifier for the old entity does not
+become valid again.
 
 ```rust
 use worldweft::prelude::*;
@@ -274,14 +283,15 @@ fn setup(world: &mut World) {
 
 The world also exposes direct component operations:
 
-| Method | Behavior |
-|---|---|
-| `get_component::<T>(entity)` | Immutable component access, or `None`. |
-| `get_component_mut::<T>(entity)` | Mutable component access, or `None`. |
-| `insert_component(entity, value)` | Inserts or replaces a component. |
-| `remove_component::<T>(entity)` | Removes a component and reports whether it was present. |
+| Method                            | Behavior                                                |
+|-----------------------------------|---------------------------------------------------------|
+| `get_component::<T>(entity)`      | Immutable component access, or `None`.                  |
+| `get_component_mut::<T>(entity)`  | Mutable component access, or `None`.                    |
+| `insert_component(entity, value)` | Inserts or replaces a component.                        |
+| `remove_component::<T>(entity)`   | Removes a component and reports whether it was present. |
 
-Lookups return `None` for dead entities or entities missing the component. Direct insertion and removal require an alive entity and can panic for invalid entity use.
+Lookups return `None` for dead entities or entities missing the component. Direct insertion and removal require an alive
+entity and can panic for invalid entity use.
 
 ## Resources
 
@@ -299,13 +309,13 @@ world.insert_resource(Score(0));
 
 `Resource` is a marker trait and does not require a particular structure. Use `#[derive(Resource)]` to implement it.
 
-| Method | Behavior |
-|---|---|
-| `has_resource::<T>()` | Checks for a resource. |
-| `get_resource::<T>()` | Returns immutable access. |
-| `get_resource_mut::<T>()` | Returns mutable access. |
-| `insert_resource(value)` | Inserts or replaces a resource. |
-| `remove_resource::<T>()` | Removes and returns a resource, if present. |
+| Method                    | Behavior                                    |
+|---------------------------|---------------------------------------------|
+| `has_resource::<T>()`     | Checks for a resource.                      |
+| `get_resource::<T>()`     | Returns immutable access.                   |
+| `get_resource_mut::<T>()` | Returns mutable access.                     |
+| `insert_resource(value)`  | Inserts or replaces a resource.             |
+| `remove_resource::<T>()`  | Removes and returns a resource, if present. |
 
 Systems normally access resources through `Res` and `ResMut`.
 
@@ -328,9 +338,11 @@ fn inspect_score(score: Res<Score>) {
 }
 ```
 
-Supported systems accept zero to twelve parameters. Access requirements are checked during registration. Conflicting access panics when the system is registered.
+Supported systems accept zero to twelve parameters. Access requirements are checked during registration. Conflicting
+access panics when the system is registered.
 
-Component queries that are provably disjoint through `With` and `Without` filters may be used together despite otherwise overlapping component access.
+Component queries that are provably disjoint through `With` and `Without` filters may be used together despite otherwise
+overlapping component access.
 
 ### Conditional execution
 
@@ -346,27 +358,29 @@ struct GameActive;
 struct GameOver;
 
 fn update_game() {
-  // Game logic.
+    // Game logic.
 }
 
 fn main() {
-  let mut app = App::new();
+    let mut app = App::new();
 
-  app.add_system(
-    update_game
+    app.add_system(
+        update_game
             .run_if()
             .has_resource::<GameActive>()
             .not(|condition| condition.event_sent::<GameOver>()),
-  );
+    );
 }
 ```
 
 #### Available conditions
 
 - `has_resource::<R>()` — checks whether a resource exists.
-- `has_resource_and::<R>(predicate)` — checks whether a resource exists and satisfies a predicate. The predicate receives `&R`.
+- `has_resource_and::<R>(predicate)` — checks whether a resource exists and satisfies a predicate. The predicate
+  receives `&R`.
 - `event_sent::<E>()` — checks whether readable events of type `E` are present.
-- `event_sent_and::<E>(predicate)` — checks whether readable events of type `E` satisfy a predicate. The predicate receives an iterator over `&E`.
+- `event_sent_and::<E>(predicate)` — checks whether readable events of type `E` satisfy a predicate. The predicate
+  receives an iterator over `&E`.
 - `custom(condition)` — adds a custom condition receiving immutable access to `World`.
 
 #### Condition combinators
@@ -408,15 +422,15 @@ fn optional_score_mut(mut score: Option<ResMut<Score>>) {
 
 ### Available system parameters
 
-| Parameter | Purpose |
-|---|---|
-| `Res<T>` | Shared resource access |
-| `ResMut<T>` | Mutable resource access |
-| `Option<Res<T>>` | Optional shared resource access |
-| `Option<ResMut<T>>` | Optional mutable resource access |
-| `Query<D, F>` | Zero or more matching entities |
-| `Single<D, F>` | Exactly one matching entity |
-| `Commands` | Deferred structural modifications |
+| Parameter           | Purpose                           |
+|---------------------|-----------------------------------|
+| `Res<T>`            | Shared resource access            |
+| `ResMut<T>`         | Mutable resource access           |
+| `Option<Res<T>>`    | Optional shared resource access   |
+| `Option<ResMut<T>>` | Optional mutable resource access  |
+| `Query<D, F>`       | Zero or more matching entities    |
+| `Single<D, F>`      | Exactly one matching entity       |
+| `Commands`          | Deferred structural modifications |
 
 ## Queries and filters
 
@@ -453,7 +467,9 @@ Query data can include:
 - `Or<L, R>` — alternative query data with the `or_data` feature. Left takes precedence when both alternatives match.
 - `Xor<L, R>` — exclusive query data with the `or_data` feature. It matches only when exactly one alternative matches.
 
-The `or_data` feature exposes `Or` and `Xor` both as query data and as filter types. As query data, `Or` uses `Or::Left` and `Or::Right`, while `Xor` uses `Xor::Left` and `Xor::Right`. They provide conversions from and to `Result` and `Option`.
+The `or_data` feature exposes `Or` and `Xor` both as query data and as filter types. As query data, `Or` uses `Or::Left`
+and `Or::Right`, while `Xor` uses `Xor::Left` and `Xor::Right`. They provide conversions from and to `Result` and
+`Option`.
 
 ### Filters
 
@@ -489,27 +505,29 @@ fn movable_enemies(
 
 ### Query methods
 
-| Method | Behavior |
-|---|---|
-| `get(entity)` | Returns query data if the entity matches. |
+| Method               | Behavior                                                                |
+|----------------------|-------------------------------------------------------------------------|
+| `get(entity)`        | Returns query data if the entity matches.                               |
+| `single()`           | Returns query data if exactly one entity matches.                       |
 | `get_many(entities)` | Returns matches in input order, omitting non-matches and dead entities. |
-| `has(entity)` | Checks whether the entity matches. |
-| `iter()` | Iterates over matching entities. |
-| `count()` | Counts matching entities. |
-| `is_empty()` | Checks whether there are no matches. |
-| `get_mut(entity)` | Returns mutable query data when supported. |
-| `iter_mut()` | Iterates over mutable query data when supported. |
+| `has(entity)`        | Checks whether the entity matches.                                      |
+| `iter()`             | Iterates over matching entities.                                        |
+| `count()`            | Counts matching entities.                                               |
+| `is_empty()`         | Checks whether there are no matches.                                    |
+| `get_mut(entity)`    | Returns mutable query data when supported.                              |
+| `single_mut()`       | Returns mutable query data if exactly one entity matches.               |
+| `iter_mut()`         | Iterates over mutable query data when supported.                        |
 
 Queries also implement `IntoIterator` for shared and mutable references, so
 you can use them directly in `for` loops:
 
 ```rust
-for position in &positions {
-    println!("{}, {}", position.x, position.y);
+for position in & positions {
+println!("{}, {}", position.x, position.y);
 }
 
-for mut position in &mut positions {
-    position.x += 1;
+for mut position in & mut positions {
+position.x += 1;
 }
 ```
 
@@ -559,6 +577,9 @@ fn move_player(
 
 The system panics if zero or more than one entity matches.
 
+For queries that may match zero or multiple entities, use Query::single () or Query::single_mut () instead. These
+methods return None unless exactly one entity matches.
+
 ## Deferred commands
 
 Systems execute sequentially in registration order, and structural changes are queued until all systems finish.
@@ -601,7 +622,8 @@ fn fire(
 - `insert_resource(value)` — queue resource insertion or replacement.
 - `remove_resource::<T>()` — queue resource removal.
 
-Reserved entity identifiers are available immediately, but reserved entities do not appear in queries until deferred operations are applied.
+Reserved entity identifiers are available immediately, but reserved entities do not appear in queries until deferred
+operations are applied.
 
 Primitive resources cannot be inserted or removed through `Commands`.
 
@@ -634,9 +656,9 @@ struct Position {
 }
 
 fn use_world(world: &mut World) {
-world.spawn().with_children(|children| {
-    children.spawn().insert(Position { x: 1, y: 0 });
-});
+    world.spawn().with_children(|children| {
+        children.spawn().insert(Position { x: 1, y: 0 });
+    });
 }
 ```
 
@@ -651,7 +673,8 @@ Hierarchy components represent both sides of a relationship:
 
 Both components provide read-only access through `parent()` and `children()`.
 
-Directly modifying these public fields does not synchronize the opposite component. Prefer `EntityCommands::with_children` or world component operations.
+Directly modifying these public fields does not synchronize the opposite component. Prefer
+`EntityCommands::with_children` or world component operations.
 
 The world maintains reciprocal relationships:
 
@@ -662,7 +685,8 @@ The world maintains reciprocal relationships:
 - Despawning an entity detaches it from its parent and leaves its children alive as roots.
 - Recursive despawning removes the complete hierarchy.
 
-Invalid relationships are rejected. A valid hierarchy cannot contain dead entities, duplicate children, self-parenting, or cycles.
+Invalid relationships are rejected. A valid hierarchy cannot contain dead entities, duplicate children, self-parenting,
+or cycles.
 
 Example:
 
@@ -764,7 +788,8 @@ fn consume(events: Res<Events>) {
 - `Events::read::<T>()` reads currently readable events.
 - `Events::has::<T>()` checks whether readable events exist.
 
-Reading does not consume events. Reading systems observe the same readable events. Events leave the readable queue at the next queue advancement.
+Reading does not consume events. Reading systems observe the same readable events. Events leave the readable queue at
+the next queue advancement.
 
 ## Keyboard input
 
@@ -792,25 +817,28 @@ fn movement(input: Res<Input>) {
 
 ### Input methods
 
-| Method | Meaning |
-|---|---|
-| `pressed(key)` | Key is currently down. |
-| `just_pressed(key)` | Key changed from up to down this frame. |
-| `just_released(key)` | Key changed from down to up this frame. |
-| `any_pressed()` | Any key is down. |
-| `any_just_pressed()` | Any key was pressed this frame. |
-| `any_just_released()` | Any key was released this frame. |
-| `get_pressed()` | Iterates over currently pressed keys. |
-| `get_just_pressed()` | Iterates over keys pressed this frame. |
-| `get_just_released()` | Iterates over keys released this frame. |
-| `typed()` | Returns typed characters in their original case. |
-| `modifiers()` | Returns modifiers from press and repeat events. |
+| Method                | Meaning                                          |
+|-----------------------|--------------------------------------------------|
+| `pressed(key)`        | Key is currently down.                           |
+| `just_pressed(key)`   | Key changed from up to down this frame.          |
+| `just_released(key)`  | Key changed from down to up this frame.          |
+| `any_pressed()`       | Any key is down.                                 |
+| `any_just_pressed()`  | Any key was pressed this frame.                  |
+| `any_just_released()` | Any key was released this frame.                 |
+| `get_pressed()`       | Iterates over currently pressed keys.            |
+| `get_just_pressed()`  | Iterates over keys pressed this frame.           |
+| `get_just_released()` | Iterates over keys released this frame.          |
+| `typed()`             | Returns typed characters in their original case. |
+| `modifiers()`         | Returns modifiers from press and repeat events.  |
 
-Character state queries are normalized to lowercase. `Key::Char('A')` and `Key::Char('a')` refer to the same tracked key.
+Character state queries are normalized to lowercase. `Key::Char('A')` and `Key::Char('a')` refer to the same tracked
+key.
 
-Use `typed()` for original character case and `modifiers()` for `Shift`, `Control`, `Alt`, and other modifiers. Characters received with Control or Alt are not included in `typed()`.
+Use `typed()` for original character case and `modifiers()` for `Shift`, `Control`, `Alt`, and other modifiers.
+Characters received with Control or Alt are not included in `typed()`.
 
-Some terminals do not report release events. In that case, Worldweft holds presses for at least one frame and releases them on the next update.
+Some terminals do not report release events. In that case, Worldweft holds presses for at least one frame and releases
+them on the next update.
 
 ## Time and shutdown
 
@@ -863,7 +891,8 @@ A shutdown request remains set and has no public reset operation.
 
 Raw mode can fail during initialization or event/output operations. `run()` returns `std::io::Result<()>`.
 
-The terminal is restored when `run()` returns, including during unwinding. In raw mode, newline does not automatically return the cursor to column zero; use `\r\n` when printing lines.
+The terminal is restored when `run()` returns, including during unwinding. In raw mode, newline does not automatically
+return the cursor to column zero; use `\r\n` when printing lines.
 
 Worldweft does not provide a rendering API. Render from systems using standard output or another terminal library.
 
@@ -915,7 +944,8 @@ The prelude exports:
 - `RunIf`, `SystemConfig`
 - `Component`, `Resource`, `Event` (derive macros)
 
-Standalone `Left` and `Right` types are not exported. Use the variants as `Or::Left`, `Or::Right`, `Xor::Left`, and `Xor::Right`.
+Standalone `Left` and `Right` types are not exported. Use the variants as `Or::Left`, `Or::Right`, `Xor::Left`, and
+`Xor::Right`.
 
 ### App
 
@@ -1018,7 +1048,8 @@ Worldweft intentionally does not prescribe:
 - A physics, collision, or navigation system.
 - A particular component or resource data model.
 
-Use ordinary Rust types for game data, systems for behavior, resources for shared application state, and plugins for reusable setup.
+Use ordinary Rust types for game data, systems for behavior, resources for shared application state, and plugins for
+reusable setup.
 
 ## License
 
