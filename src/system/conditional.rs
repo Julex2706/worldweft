@@ -32,27 +32,42 @@ use crate::system::param::internal::SystemParamInternal;
 use crate::world::World;
 use crate::{Event, Resource};
 
+/// Represents the logical condition controlling whether a system executes.
 #[derive(Default)]
 enum SystemCondition {
+    /// Always allows execution.
     #[default]
     Always,
+
+    /// Never allows execution.
     Never,
 
+    /// Negates another condition.
     Not(Box<SystemCondition>),
+
+    /// Requires every contained condition to be satisfied.
     All(Vec<SystemCondition>),
+
+    /// Requires at least one contained condition to be satisfied.
     Any(Vec<SystemCondition>),
 
+    /// Evaluates a custom predicate against the world.
     Custom(Box<dyn Fn(&World) -> bool>),
 }
 
-#[derive(Copy, Clone, Default)]
+/// Determines how newly added conditions are combined with existing ones.
+#[derive(Clone, Copy, Default)]
 enum ImplicitCondition {
+    /// Combines conditions using logical AND.
     #[default]
     And,
+
+    /// Combines conditions using logical OR.
     Or,
 }
 
 impl SystemCondition {
+    /// Evaluates this condition against the current world.
     fn evaluate(&self, world: &World) -> bool {
         match self {
             Self::Always => true,
@@ -66,6 +81,9 @@ impl SystemCondition {
         }
     }
 
+    /// Returns the logical negation of this condition.
+    ///
+    /// Applies De Morgan's laws to combined conditions.
     fn negate(self) -> Self {
         match self {
             Self::Always => Self::Never,
@@ -101,11 +119,17 @@ impl SystemCondition {
 /// ```
 #[derive(Default)]
 pub struct SystemConfig {
+    /// The system to execute, or `None` for a condition-only configuration.
     system: Option<System>,
+
+    /// The condition that determines whether the system executes.
     condition: SystemCondition,
+
+    /// The combination mode used when adding conditions directly.
     implicit: ImplicitCondition,
 }
 impl SystemConfig {
+    /// Adds a condition using the current implicit combination mode.
     fn implicit(self, new_condition: SystemCondition) -> Self {
         match self.implicit {
             ImplicitCondition::And => self.implicit_and(new_condition),
@@ -113,6 +137,10 @@ impl SystemConfig {
         }
     }
 
+    /// Combines the existing condition and a new condition using logical AND.
+    ///
+    /// Flattens nested AND conditions and simplifies unconditional and
+    /// impossible conditions.
     fn implicit_and(mut self, new_condition: SystemCondition) -> Self {
         let condition = std::mem::replace(&mut self.condition, SystemCondition::Always);
 
@@ -138,6 +166,10 @@ impl SystemConfig {
         self
     }
 
+    /// Combines the existing condition and a new condition using logical OR.
+    ///
+    /// Flattens nested OR conditions and simplifies unconditional and
+    /// impossible conditions.
     fn implicit_or(mut self, new_condition: SystemCondition) -> Self {
         let condition = std::mem::replace(&mut self.condition, SystemCondition::Always);
 
@@ -187,10 +219,12 @@ impl SystemConfig {
         self.custom(move |world| world.get_resource().is_some_and(|res| f(&res)))
     }
 
-    /// Adds a condition that checks whether an event of type `E` was sent.
+    /// Adds a condition that checks whether a readable event of type `E` exists.
     ///
     /// The condition evaluates to `true` when at least one event of type `E`
-    /// is present in the event queue.
+    /// is available for reading.
+    ///
+    /// Events in the pending queue are not included.
     ///
     /// Combines this condition with existing conditions using the current
     /// implicit combination mode.
@@ -202,14 +236,12 @@ impl SystemConfig {
         })
     }
 
-    /// Adds a condition that checks whether readable events of type `E`
-    /// satisfy the provided predicate.
+    /// Adds a condition that evaluates a predicate against all readable events
+    /// of type `E`.
     ///
-    /// The predicate receives an iterator over readable events. Events in
-    /// the pending queue are not included.
-    ///
-    /// If no events of the requested type are readable, the condition
-    /// evaluates to `false`.
+    /// The predicate receives an iterator over the readable events. Events in
+    /// the pending queue are not included. If the `Events` resource is missing,
+    /// the condition evaluates to `false` without calling the predicate.
     ///
     /// Combines this condition with existing conditions using the current
     /// implicit combination mode.
@@ -219,11 +251,7 @@ impl SystemConfig {
     ) -> Self {
         self.custom(move |world| {
             world.get_resource::<Events>().is_some_and(|events| {
-                let mut readable = events.read();
-                let Some(first) = readable.next() else {
-                    return false;
-                };
-                f(&mut std::iter::once(first).chain(readable))
+                f(&mut events.read())
             })
         })
     }
@@ -231,8 +259,8 @@ impl SystemConfig {
     /// Adds the negation of a group of conditions.
     ///
     /// The closure takes a configuration and returns the conditions to negate.
-    /// Conditions added inside the group are combined using logical AND.
-    /// The negated group is then added to this configuration.
+    /// Conditions added inside the group are combined using logical AND,
+    /// regardless of this configuration's implicit combination mode.
     ///
     /// # Example
     ///
@@ -306,6 +334,13 @@ impl SystemConfig {
 }
 
 impl IntoSystem<()> for SystemConfig {
+    /// Converts the configuration into a conditionally executing system.
+    ///
+    /// The system is executed only when its condition evaluates to `true`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the configuration does not contain a system.
     fn into_system(self) -> System {
         let Self {
             system, condition, ..
@@ -323,11 +358,10 @@ impl IntoSystem<()> for SystemConfig {
     }
 }
 
-/// Converts a system into a [`SystemConfig`] that supports conditional
-/// execution.
+/// Converts systems into configurations that support conditional execution.
 ///
-/// The returned configuration can be used to add conditions before the
-/// system is registered.
+/// The marker type distinguishes implementations for different system
+/// parameter signatures.
 ///
 /// # Example
 ///

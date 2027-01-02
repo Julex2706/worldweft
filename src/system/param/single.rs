@@ -32,11 +32,15 @@ use std::rc::Rc;
 ///
 /// The system panics if no entity or more than one entity matches.
 pub struct Single<D: QueryData = Entity, F: QueryFilter = ()> {
+    /// Owned query data fetched from the matching entity.
     item: D::Owned,
+
+    /// Stores the filter type without owning a value of it.
     _filter: PhantomData<F>,
 }
 
 impl<D: QueryData, F: QueryFilter> Single<D, F> {
+    /// Creates a single parameter from its owned query data.
     fn new(item: D::Owned) -> Self {
         Self {
             item,

@@ -12,31 +12,47 @@ use std::collections::HashSet;
 
 /// A logical condition describing the component requirements of a query.
 ///
-/// Used to determine whether two queries can match the same entity.
+/// Used to determine whether two queries can match the same entity and
+/// therefore whether their component accesses may conflict.
 #[derive(Clone)]
 pub enum QueryCondition {
     /// An unconditional condition that always matches.
     True,
+
     /// An impossible condition that never matches.
     False,
+
     /// Requires the entity to have the specified component type.
     Has(TypeId),
+
     /// Requires the entity not to have the specified component type.
     Lacks(TypeId),
+
     /// Negates the contained condition.
     Not(Box<Self>),
+
     /// Requires all contained conditions to match.
     And(Vec<Self>),
+
     /// Requires at least one contained condition to match.
     Or(Vec<Self>),
 }
 
 impl QueryCondition {
+    /// Returns whether two conditions cannot be satisfied by the same entity.
+    ///
+    /// Expands the conditions into possible combinations of component presence
+    /// requirements and checks whether any combination is satisfiable.
     fn is_disjoint(&self, other: &Self) -> bool {
         let conditions = [self, other];
         !Self::has_satisfying_clause(&conditions, ConditionClause::default())
     }
 
+    /// Determines whether a set of conditions has a satisfiable combination.
+    ///
+    /// Each recursive step processes one condition and updates the current
+    /// clause with its component presence requirements. Returns `true` if at
+    /// least one combination can be satisfied.
     fn has_satisfying_clause(conditions: &[&Self], mut clause: ConditionClause) -> bool {
         let Some((condition, remaining)) = conditions.split_first() else {
             return true;
@@ -83,6 +99,9 @@ impl QueryCondition {
         }
     }
 
+    /// Returns the logical negation of this condition.
+    ///
+    /// Applies De Morgan's laws to combined conditions.
     fn negate(self) -> Self {
         match self {
             Self::True => Self::False,
@@ -102,7 +121,10 @@ impl QueryCondition {
 /// present and absent.
 #[derive(Clone, Default)]
 struct ConditionClause {
+    /// Component types required to be present.
     with: HashSet<TypeId>,
+
+    /// Component types required to be absent.
     without: HashSet<TypeId>,
 }
 
@@ -112,28 +134,31 @@ pub(crate) mod internal {
 
     /// Tracks the data access requirements of a system's parameters.
     ///
-    /// Used to detect conflicting access to resources and components. Component
-    /// access conflicts are ignored when the corresponding query conditions
-    /// guarantee that the queries cannot match the same entity.
+    /// Used to detect conflicting access to resources and components.
+    /// Component access conflicts are ignored when the corresponding query
+    /// conditions guarantee that the queries cannot match the same entity.
     #[derive(Default)]
     pub struct SystemAccess {
+        /// Access requirements registered by the system's parameters.
         pub(super) params: Vec<ParamAccess>,
     }
 }
 
 impl SystemAccess {
+    /// Registers another parameter's access requirements.
     pub(super) fn push(&mut self, access: ParamAccess) {
         self.params.push(access);
     }
 
+    /// Checks all pairs of registered parameters for conflicting access.
+    ///
+    /// Panics if any two parameters have incompatible access requirements.
     pub(super) fn check_conflicts(&self) {
         for (i, a) in self.params.iter().enumerate() {
             for b in &self.params[i + 1..] {
                 if a.conflicts(b) {
                     panic!(
-                        "systems `{}` and `{}` have conflicting parameter access; \
-                         consider using `With<T>` and `Without<T>` filters to make \
-                         component queries disjoint",
+                        "systems `{}` and `{}` have conflicting parameter access"
                         a.name, b.name,
                     );
                 }
@@ -147,17 +172,31 @@ impl SystemAccess {
 /// Records component and resource reads and writes, as well as the query
 /// condition that determines which entities the parameter can access.
 pub(crate) struct ParamAccess {
+    /// Name of the parameter type, used in conflict diagnostics.
     name: &'static str,
+
+    /// Component types accessed immutably.
     reads: Vec<TypeId>,
+
+    /// Component types accessed mutably.
     writes: Vec<TypeId>,
+
+    /// Query condition restricting the entities this parameter can access.
     condition: QueryCondition,
+
+    /// Resource types accessed immutably.
     res_reads: Vec<TypeId>,
+
+    /// Resource types accessed mutably.
     res_writes: Vec<TypeId>,
 }
 
 impl ParamAccess {
     // --- Construction ---
 
+    /// Creates an access record with no registered accesses.
+    ///
+    /// The query condition defaults to [`QueryCondition::True`].
     fn empty(name: &'static str) -> Self {
         Self {
             name,
@@ -169,6 +208,9 @@ impl ParamAccess {
         }
     }
 
+    /// Creates an access record for a resource parameter.
+    ///
+    /// Registers the resource type as either read-only or mutable.
     pub(super) fn of_resource<T: Resource>(name: &'static str, is_write: bool) -> Self {
         let id = TypeId::of::<T>();
         let mut access = Self::empty(name);
@@ -180,6 +222,15 @@ impl ParamAccess {
         access
     }
 
+    /// Creates an access record for a query parameter.
+    ///
+    /// Collects the query data's component access requirements and combines
+    /// its matching condition with the query filter's condition.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the query accesses the same component type more than once
+    /// and at least one of those accesses is mutable.
     pub(super) fn of_query<D: QueryData, F: QueryFilter>() -> Self {
         let mut data = Vec::new();
         D::access(&mut data);
@@ -210,6 +261,12 @@ impl ParamAccess {
 
     // --- Conflict rules ---
 
+    /// Determines whether this parameter conflicts with another parameter.
+    ///
+    /// Resource conflicts occur when either parameter mutably accesses a
+    /// resource accessed by the other. Component conflicts occur when either
+    /// parameter mutably accesses a component accessed by the other, unless
+    /// their query conditions are disjoint.
     fn conflicts(&self, other: &Self) -> bool {
         let resource_conflict = self
             .res_writes

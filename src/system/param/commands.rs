@@ -18,6 +18,9 @@
 //!
 //! Resource insertions and removals are deferred in the same way. Primitive
 //! resources cannot be inserted or removed through deferred commands.
+//!
+//! The built-in `Time`, `Input`, `Events`, and `Exit` resources cannot be
+//! inserted or removed through deferred commands.
 
 use crate::component::Component;
 use crate::entity::Entity;
@@ -49,10 +52,12 @@ const PRIMITIVE_TYPES: [TypeId; 4] = [
 /// identifiers can be used by subsequent deferred commands before they are
 /// materialized in the world.
 pub struct Commands {
+    /// Shared access to the world's deferred command queue.
     shared: Rc<RefCell<Deferred>>,
 }
 
 impl Commands {
+    /// Creates a command parameter using the world's deferred command queue.
     pub(crate) fn new(world: &World) -> Self {
         Self {
             shared: world.deferred.clone(),
@@ -152,11 +157,15 @@ impl SystemParamInternal for Commands {
 /// Methods that modify the entity return `Self` where applicable, allowing
 /// multiple operations to be chained.
 pub struct EntityCommands<'w> {
+    /// Determines whether operations are applied immediately or deferred.
     target: Target<'w>,
+
+    /// Identifier of the entity being modified.
     entity: Entity,
 }
 
 impl<'w> EntityCommands<'w> {
+    /// Creates commands that modify an entity immediately through the world.
     pub(crate) fn new(world: &'w mut World, entity: Entity) -> Self {
         Self {
             target: Target::Immediate(world),
@@ -254,6 +263,10 @@ impl<'w> EntityCommands<'w> {
         });
     }
 
+    /// Executes an operation immediately or adds it to the deferred queue.
+    ///
+    /// Deferred operations are skipped if the target entity is no longer alive
+    /// when the operation is applied.
     fn run(&mut self, f: impl FnOnce(&mut World, Entity) + 'static) {
         let entity = self.entity;
         match &mut self.target {
@@ -275,7 +288,10 @@ impl<'w> EntityCommands<'w> {
 /// Child spawning uses the same immediate or deferred execution mode as
 /// the commands from which the builder was obtained.
 pub struct ChildBuilder<'w> {
+    /// Determines whether child operations are applied immediately or deferred.
     target: Target<'w>,
+
+    /// Identifier of the entity to which new children are attached.
     parent: Entity,
 }
 
@@ -306,12 +322,21 @@ impl ChildBuilder<'_> {
 
 // --- Internals ---
 
+/// Determines whether entity commands modify the world immediately or
+/// enqueue operations for later execution.
 enum Target<'w> {
+    /// Provides immediate mutable access to the world.
     Immediate(&'w mut World),
+
+    /// Shares access to the deferred command queue.
     Deferred(Rc<RefCell<Deferred>>),
 }
 
 impl Target<'_> {
+    /// Creates another target with the same execution mode.
+    ///
+    /// Immediate targets reborrow the world, while deferred targets clone
+    /// the shared command queue handle.
     fn reborrow(&mut self) -> Target<'_> {
         match self {
             Target::Immediate(world) => Target::Immediate(world),
@@ -320,16 +345,27 @@ impl Target<'_> {
     }
 }
 
+/// A deferred operation to be executed against the world.
 type Command = Box<dyn FnOnce(&mut World)>;
 
+/// Stores commands and entity identifiers reserved for deferred operations.
 #[derive(Default)]
 pub(crate) struct Deferred {
+    /// Reserved entity identifiers available for reuse.
     free: Vec<Entity>,
+
+    /// Index assigned to the next newly reserved entity.
     next_index: usize,
+
+    /// Operations waiting to be applied to the world.
     commands: Vec<Command>,
 }
 
 impl Deferred {
+    /// Reserves an entity identifier.
+    ///
+    /// Reuses a previously released identifier when available, or assigns a
+    /// new index with generation zero.
     pub(crate) fn reserve(&mut self) -> Entity {
         self.free.pop().unwrap_or_else(|| {
             let entity = Entity::new(self.next_index, 0);
@@ -338,20 +374,26 @@ impl Deferred {
         })
     }
 
+    /// Releases an entity identifier for reuse.
     pub(crate) fn release(&mut self, entity: Entity) {
         self.free.push(entity);
     }
 
+    /// Reserves an entity and queues an operation to materialize it.
+    ///
+    /// Returns the reserved identifier immediately.
     fn spawn(&mut self, f: impl FnOnce(&mut World, Entity) + 'static) -> Entity {
         let entity = self.reserve();
         self.push(move |world| f(world, entity));
         entity
     }
 
+    /// Adds an operation to the deferred command queue.
     fn push(&mut self, command: impl FnOnce(&mut World) + 'static) {
         self.commands.push(Box::new(command));
     }
 
+    /// Takes all queued operations, leaving the queue empty.
     pub(crate) fn take(&mut self) -> Vec<Command> {
         std::mem::take(&mut self.commands)
     }

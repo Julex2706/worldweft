@@ -379,8 +379,9 @@ fn main() {
 - `has_resource_and::<R>(predicate)` — checks whether a resource exists and satisfies a predicate. The predicate
   receives `&R`.
 - `event_sent::<E>()` — checks whether readable events of type `E` are present.
-- `event_sent_and::<E>(predicate)` — checks whether readable events of type `E` satisfy a predicate. The predicate
-  receives an iterator over `&E`.
+- `event_sent_and::<E>(predicate)` — evaluates a predicate against all currently readable events of type `E`. The
+  predicate receives an iterator over `&E`. If the `Events` resource is missing, the condition evaluates to `false`
+  without calling the predicate.
 - `custom(condition)` — adds a custom condition receiving immutable access to `World`.
 
 #### Condition combinators
@@ -1026,7 +1027,8 @@ The world is publicly constructible with `World::new()`, although applications n
 - `SystemParamInternal` — implementation interface; not a public extension point.
 - `Res<T>` and `ResMut<T>`
 - `Query<D, F = ()>`
-- - `QueryIter<'w, D, F = ()>` — iterator over shared query data.
+-
+    - `QueryIter<'w, D, F = ()>` — iterator over shared query data.
 - `QueryIterMut<'w, D, F = ()>` — iterator over mutable query data.
 - `With<T>` and `Without<T>`
 - `Or<L, R>` and `Xor<L, R>`
