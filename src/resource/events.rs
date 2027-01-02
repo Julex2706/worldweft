@@ -115,6 +115,12 @@ impl Events {
     }
 }
 
+impl Default for Events {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// Stores pending and readable events of a single type.
 struct EventQueue<T: Event> {
     /// Events waiting to become readable during the next queue advancement.

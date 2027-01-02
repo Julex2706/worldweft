@@ -44,8 +44,7 @@ impl<T: Component> ComponentStorage<T> {
 
     /// Returns the dense index of the component stored at an entity slot.
     ///
-    /// Returns `None` if the slot is outside the sparse array or contains no
-    /// component.
+    /// Returns `None` if no component is stored at the slot.
     pub(crate) fn dense_index(&self, slot: usize) -> Option<usize> {
         self.sparse
             .get(&slot)
@@ -91,7 +90,7 @@ impl<T: Component> ComponentStorage<T> {
     /// Returns `true` if a component was removed, or `false` if the slot
     /// contained no component.
     pub(crate) fn remove(&mut self, slot: usize) -> bool {
-        let Some(dense) = self.dense_index(slot) else {
+        let Some(dense) = self.sparse.remove(&slot) else {
             return false;
         };
 

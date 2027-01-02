@@ -115,3 +115,9 @@ impl Time {
         self.elapsed += delta;
     }
 }
+
+impl Default for Time {
+    fn default() -> Self {
+        Self::new()
+    }
+}

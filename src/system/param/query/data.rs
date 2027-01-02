@@ -148,9 +148,7 @@ impl QueryDataInternal for () {
         QueryCondition::True
     }
 
-    fn state(_: &World) -> Self::State<'_> {
-        ()
-    }
+    fn state(_: &World) -> Self::State<'_> {}
 
     fn driver(_: Self::State<'_>) -> Option<&[usize]> {
         None
@@ -160,17 +158,11 @@ impl QueryDataInternal for () {
         true
     }
 
-    fn fetch(_: Self::State<'_>, _: usize) -> Self::Item<'_> {
-        ()
-    }
+    fn fetch(_: Self::State<'_>, _: usize) -> Self::Item<'_> {}
 
-    fn fetch_part(_: Self::State<'_>, _: usize) -> Self::Part<'_> {
-        ()
-    }
+    fn fetch_part(_: Self::State<'_>, _: usize) -> Self::Part<'_> {}
 
-    fn fetch_owned(_: &Rc<World>, _: usize) -> Self::Owned {
-        ()
-    }
+    fn fetch_owned(_: &Rc<World>, _: usize) -> Self::Owned {}
 }
 
 // --- Entity ---

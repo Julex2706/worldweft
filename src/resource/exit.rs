@@ -51,3 +51,9 @@ impl Exit {
         self.requested
     }
 }
+
+impl Default for Exit {
+    fn default() -> Self {
+        Self::new()
+    }
+}

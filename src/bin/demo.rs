@@ -19,6 +19,8 @@
 //! Movement, waiting, and Konami systems are gated on game state, input, and
 //! movement events.
 
+#![allow(clippy::type_complexity)]
+
 use std::collections::{HashSet, VecDeque};
 use std::fmt;
 use std::io::{self, Write};
@@ -532,8 +534,7 @@ impl RenderPlugin {
         for room_row in rooms.chunks(ROOM_ROW_LENGTH) {
             for y in 0..room_height {
                 for room in room_row {
-                    for x in 0..room_width {
-                        let (character, color) = room[y][x];
+                    for (character, color) in room[y].iter().take(room_width) {
                         color.draw_str(&character.to_string());
                     }
                     print!("  ");
@@ -728,7 +729,7 @@ impl LogicPlugin {
             }
         }
 
-        if seen.len() > 0 {
+        if !seen.is_empty() {
             if *state != GameState::Won {
                 *state = GameState::Waiting;
             }
@@ -876,7 +877,7 @@ const CHARACTERS: (char, char, [char; 4], [char; 4], char) =
     ('.', '#', ['^', 'v', '<', '>'], ['w', 's', 'a', 'd'], '*');
 
 /// ASCII map used as the template for each generated room.
-const ROOM: &'static str = "\
+const ROOM: &str = "\
 #########
 #...^...#
 #..<*>..#

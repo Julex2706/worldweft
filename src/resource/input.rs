@@ -252,6 +252,12 @@ impl Input {
     }
 }
 
+impl Default for Input {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// Normalizes character keys to lowercase.
 ///
 /// Other key codes are returned unchanged.

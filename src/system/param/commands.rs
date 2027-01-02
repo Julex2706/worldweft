@@ -34,13 +34,6 @@ use std::any::TypeId;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-const PRIMITIVE_TYPES: [TypeId; 4] = [
-    TypeId::of::<Time>(),
-    TypeId::of::<Input>(),
-    TypeId::of::<Events>(),
-    TypeId::of::<Exit>(),
-];
-
 /// Provides deferred commands for modifying the world from a system.
 ///
 /// Commands issued through this parameter are queued and applied after all
@@ -105,7 +98,14 @@ impl Commands {
     ///
     /// Returns `self` to allow chaining further commands.
     pub fn insert_resource<T: Resource>(&mut self, value: T) -> &mut Self {
-        if PRIMITIVE_TYPES.contains(&TypeId::of::<T>()) {
+        let primitive_types = [
+            TypeId::of::<Time>(),
+            TypeId::of::<Input>(),
+            TypeId::of::<Events>(),
+            TypeId::of::<Exit>(),
+        ];
+
+        if primitive_types.contains(&TypeId::of::<T>()) {
             return self;
         }
 
@@ -126,7 +126,14 @@ impl Commands {
     ///
     /// Returns `self` to allow chaining further commands.
     pub fn remove_resource<T: Resource>(&mut self) -> &mut Self {
-        if PRIMITIVE_TYPES.contains(&TypeId::of::<T>()) {
+        let primitive_types = [
+            TypeId::of::<Time>(),
+            TypeId::of::<Input>(),
+            TypeId::of::<Events>(),
+            TypeId::of::<Exit>(),
+        ];
+
+        if primitive_types.contains(&TypeId::of::<T>()) {
             return self;
         }
 
