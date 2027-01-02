@@ -881,7 +881,7 @@ A shutdown request remains set and has no public reset operation.
 - Enables terminal raw mode.
 - Enables keyboard enhancement when supported.
 - Reads pending keyboard events.
-- Requests shutdown for Ctrl+C.
+- Requests shutdown for Ctrl+C by default. This can be disabled with `App::set_ctrl_c_exits(false)`.
 - Processes application updates.
 - Flushes standard output.
 - Sleeps for the remainder of the configured frame duration.
@@ -952,6 +952,7 @@ Standalone `Left` and `Right` types are not exported. Use the variants as `Or::L
 - `add_system(system) -> &mut App`
 - `add_plugin(plugin) -> &mut App`
 - `insert_resource(value) -> &mut App`
+- `set_ctrl_c_exits(bool) -> &mut App`
 - `set_frame_duration(Duration) -> &mut App`
 - `set_fixed_delta(Option<Duration>) -> &mut App`
 - `world() -> &World`

@@ -100,6 +100,9 @@ pub struct App {
     ///
     /// Scripted input takes precedence over terminal input.
     scripted_input: VecDeque<Vec<KeyEvent>>,
+
+    /// Determines wheather Ctrl+C exits the loop
+    ctrl_c_exits: bool,
 }
 
 /// Obtains mutable access to the world when its reference count is one.
@@ -136,6 +139,7 @@ impl App {
             fixed_delta: None,
             terminal_events: Vec::new(),
             scripted_input: VecDeque::new(),
+            ctrl_c_exits: true,
         }
     }
 
@@ -216,6 +220,17 @@ impl App {
     /// Returns the application for method chaining.
     pub fn set_frame_duration(&mut self, duration: Duration) -> &mut Self {
         self.frame_duration = duration;
+        self
+    }
+
+    /// Sets whether Ctrl+C requests application termination.
+    ///
+    /// When enabled, Ctrl+C requests termination during the terminal execution
+    /// loop. The key event is still included in the input processed that frame.
+    ///
+    /// Returns the application for method chaining.
+    pub fn set_ctrl_c_exits(&mut self, enabled: bool) -> &mut Self {
+        self.ctrl_c_exits = enabled;
         self
     }
 
@@ -302,7 +317,7 @@ impl App {
         while !self.world.exit_requested() {
             let frame_start = Instant::now();
             let events = read_key_events()?;
-            if events.iter().any(is_ctrl_c) {
+            if self.ctrl_c_exits && events.iter().any(is_ctrl_c) {
                 self.world_mut().request_exit();
             }
             self.terminal_events.extend(events);
