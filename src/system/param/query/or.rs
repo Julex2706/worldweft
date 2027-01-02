@@ -1,11 +1,11 @@
 //! Query data and filters that match either of two query types.
 //!
 //! [`Or`] combines two query data types or two query filters, while
-//! [`Xor`] combines two query filters exclusively. When the `or_data`
-//! feature is enabled, [`Xor`] can also be used as query data.
+//! [`Xor`] combines two query filters or, when the `or_data` feature is
+//! enabled, two query data types.
 //!
-//! As query data, [`Or`] and [`Xor`] contain either a `Left` value or a
-//! `Right` value. They provide methods for inspecting, extracting,
+//! When used as query data, [`Or`] and [`Xor`] contain either a `Left`
+//! value or a `Right` value. They provide methods for inspecting, extracting,
 //! transforming, and converting between their variants.
 //!
 //! As query data, [`Or`] matches a slot if either query data type
@@ -373,6 +373,9 @@ pub enum Xor<L, R> {
 #[cfg(not(feature = "or_data"))]
 /// Combines two query filters, matching entities that satisfy exactly one
 /// of the filters.
+///
+/// As query data, `Xor` contains either a `Left` or `Right` value when
+/// exactly one of the query data types matches.
 ///
 /// An entity does not match if both filters match or neither filter matches.
 ///

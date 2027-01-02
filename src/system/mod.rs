@@ -25,6 +25,7 @@ use crate::system::param::internal::SystemParamInternal;
 use crate::world::World;
 use std::rc::Rc;
 
+/// A type-erased, mutable system that executes against a world.
 pub(crate) type System = Box<dyn FnMut(&Rc<World>)>;
 
 /// Converts a function or closure into a system.

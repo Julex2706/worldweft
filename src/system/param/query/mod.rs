@@ -51,11 +51,15 @@ use std::slice;
 /// matching entities. Mutable access is available when `D` supports mutable
 /// query data.
 pub struct Query<D: QueryData = Entity, F: QueryFilter = ()> {
+    /// Shared ownership of the world queried by this parameter.
     world: Rc<World>,
+
+    /// Stores the query data and filter types without owning values of them.
     _marker: PhantomData<fn() -> (D, F)>,
 }
 
 impl<D: QueryData, F: QueryFilter> Query<D, F> {
+    /// Creates a query parameter for the given world.
     fn new(world: &Rc<World>) -> Self {
         Self {
             world: Rc::clone(world),
@@ -122,7 +126,7 @@ impl<D: QueryData, F: QueryFilter> Query<D, F> {
 
     /// Returns whether the query matches no entities.
     ///
-    /// Equivalent to checking whether [`count`](Self::count) returns zero.
+    /// Stops after finding the first matching entity.
     pub fn is_empty(&self) -> bool {
         self.iter().next().is_none()
     }
@@ -181,6 +185,10 @@ impl<D: QueryData, F: QueryFilter> SystemParamInternal for Query<D, F> {
     }
 }
 
+/// Locates an entity and checks whether it matches the query.
+///
+/// Returns the query state and entity slot if the entity is alive and
+/// satisfies both the query data and filter requirements.
 fn locate<D: QueryData, F: QueryFilter>(
     world: &World,
     id: Entity,
@@ -191,6 +199,10 @@ fn locate<D: QueryData, F: QueryFilter>(
     (D::matches(data, slot) && F::matches(filter, slot)).then_some((data, slot))
 }
 
+/// Returns the shorter of two optional component slot slices.
+///
+/// If only one slice is present, returns that slice. If both are present,
+/// returns the shorter one.
 fn shorter<'w>(a: Option<&'w [usize]>, b: Option<&'w [usize]>) -> Option<&'w [usize]> {
     match (a, b) {
         (Some(a), Some(b)) => Some(if b.len() < a.len() { b } else { a }),
@@ -199,21 +211,35 @@ fn shorter<'w>(a: Option<&'w [usize]>, b: Option<&'w [usize]>) -> Option<&'w [us
     }
 }
 
+/// Provides candidate entity slots for query iteration.
 enum Candidates<'w> {
+    /// Iterates over slots containing a component used to drive the query.
     Dense(slice::Iter<'w, usize>),
+
+    /// Scans all entity slots, skipping dead entities.
     All {
+        /// All entity slots in the world.
         slots: &'w [EntityData],
+        /// Index of the next slot to inspect.
         next: usize,
     },
 }
 
+/// Iterates over entity slots satisfying query data and filter requirements.
 pub(crate) struct Matches<'w, D: QueryData, F: QueryFilter> {
+    /// State used to evaluate query data requirements.
     data: D::State<'w>,
+    /// State used to evaluate query filter requirements.
     filter: F::State<'w>,
+    /// Candidate slots to inspect.
     candidates: Candidates<'w>,
 }
 
 impl<'w, D: QueryData, F: QueryFilter> Matches<'w, D, F> {
+    /// Creates a matcher using the shortest available component slot list.
+    ///
+    /// Falls back to scanning all entity slots when neither query data nor
+    /// filters provide a candidate list.
     pub(crate) fn new(world: &'w World) -> Self {
         let data = D::state(world);
         let filter = F::state(world);
@@ -263,6 +289,7 @@ impl<D: QueryData, F: QueryFilter> Iterator for Matches<'_, D, F> {
 /// unspecified. This type is returned by [`Query::iter`] and by iterating
 /// over a shared reference to a [`Query`].
 pub struct QueryIter<'w, D: QueryData, F: QueryFilter> {
+    /// State used to find and retrieve matching query data.
     matches: Matches<'w, D, F>,
 }
 
@@ -281,6 +308,7 @@ impl<'w, D: QueryData, F: QueryFilter> Iterator for QueryIter<'w, D, F> {
 /// order is unspecified. This type is returned by [`Query::iter_mut`] and by
 /// iterating over a mutable reference to a [`Query`].
 pub struct QueryIterMut<'w, D: QueryDataMut, F: QueryFilter> {
+    /// State used to find and retrieve matching mutable query data.
     matches: Matches<'w, D, F>,
 }
 

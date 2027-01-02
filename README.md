@@ -1026,6 +1026,8 @@ The world is publicly constructible with `World::new()`, although applications n
 - `SystemParamInternal` — implementation interface; not a public extension point.
 - `Res<T>` and `ResMut<T>`
 - `Query<D, F = ()>`
+- - `QueryIter<'w, D, F = ()>` — iterator over shared query data.
+- `QueryIterMut<'w, D, F = ()>` — iterator over mutable query data.
 - `With<T>` and `Without<T>`
 - `Or<L, R>` and `Xor<L, R>`
 - `Single<D, F = ()>`

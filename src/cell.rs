@@ -240,8 +240,8 @@ impl<T: Component> DerefMut for Exclusive<T> {
     }
 }
 
-/// Returns the component value to its storage when exclusive access ends.
 impl<T: Component> Drop for Exclusive<T> {
+    /// Returns the component value to its storage when exclusive access ends.
     fn drop(&mut self) {
         let cell = self
             .world

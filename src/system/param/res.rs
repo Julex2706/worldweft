@@ -36,7 +36,10 @@ use std::rc::Rc;
 ///
 /// The resource must be present in the world when the parameter is retrieved.
 pub struct Res<T: Resource> {
+    /// Shared reference-counted access to the resource value.
     value: Rc<T>,
+
+    /// Keeps the world alive while the resource is borrowed.
     _world: Rc<World>,
 }
 
@@ -92,7 +95,13 @@ impl<T: Resource> SystemParamInternal for Option<Res<T>> {
 ///
 /// The resource must be present in the world when the parameter is retrieved.
 pub struct ResMut<T: Resource> {
+    /// The temporarily removed resource value.
+    ///
+    /// Wrapped in `Option` so it can be taken and returned to the world
+    /// when this parameter is dropped.
     value: Option<Rc<T>>,
+
+    /// The world to which the resource is returned when this parameter drops.
     world: Rc<World>,
 }
 
@@ -114,6 +123,7 @@ impl<T: Resource> DerefMut for ResMut<T> {
 }
 
 impl<T: Resource> Drop for ResMut<T> {
+    /// Returns the temporarily removed resource to the world's storage.
     fn drop(&mut self) {
         if let (Some(slot), Some(value)) = (self.world.resource_slot::<T>(), self.value.take()) {
             slot.put(value);
@@ -153,6 +163,11 @@ impl<T: Resource> SystemParamInternal for Option<ResMut<T>> {
     }
 }
 
+/// Retrieves the storage slot for a resource.
+///
+/// # Panics
+///
+/// Panics if the world does not contain the requested resource.
 fn resource<T: Resource>(world: &World) -> &Slot<T> {
     world.resource_slot().unwrap_or_else(|| {
         panic!(

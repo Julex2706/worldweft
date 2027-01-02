@@ -32,8 +32,19 @@ pub trait SystemParam: SystemParamInternal {}
 use internal::*;
 pub(crate) mod internal {
     use super::*;
+
+    /// Internal interface for registering and retrieving system parameters.
+    ///
+    /// Implementations declare their world access requirements and provide
+    /// the parameter value when a system executes.
     pub trait SystemParamInternal {
+        /// Registers this parameter's access requirements.
+        ///
+        /// The requirements are later checked for conflicts during system
+        /// conversion.
         fn access(access: &mut SystemAccess);
+
+        /// Retrieves this parameter from the world.
         fn get_param(world: &Rc<World>) -> Self;
     }
 }

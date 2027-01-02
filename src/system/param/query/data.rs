@@ -17,45 +17,53 @@ use std::rc::Rc;
 
 /// Describes data that can be retrieved for each entity in a query.
 ///
-/// Implementations define how query data is accessed, matched, fetched,
-/// and represented in borrowed and owned forms.
+/// Implementations define how query data is accessed and fetched. The
+/// supported types include component references, [`Entity`], `Option`,
+/// and tuples of query data.
 pub trait QueryData: QueryDataInternal {}
 
 /// Extends [`QueryData`] with mutable access to query data.
+///
+/// Implemented for query data that can provide mutable component references.
 pub trait QueryDataMut: QueryData + QueryDataMutInternal {}
 
 use internal::*;
 pub(crate) mod internal {
     use super::*;
 
+    /// Internal interface for describing and retrieving query data.
+    ///
+    /// Implementations define the access requirements, matching conditions,
+    /// retrieval state, and fetching behavior of a query data type.
     pub trait QueryDataInternal {
-        /// The item produced when fetching this query data.
+        /// The item returned when fetching this query data.
         type Item<'w>;
 
-        /// The individual part of this query data.
+        /// The item returned when fetching an individual part of this query data.
         type Part<'w>;
 
         /// The owned representation of this query data.
         type Owned: 'static;
 
-        /// The mutability requirements of this query data.
+        /// The combined mutability requirement of this query data.
         type Mutability: Mutability;
 
-        /// The state required to fetch this query data.
+        /// The state used to retrieve this query data from a world.
         type State<'w>: Copy;
 
-        /// Adds the component access requirements of this query data to `out`.
+        /// Adds this query data's component access requirements to `out`.
         ///
-        /// Each entry contains a component type ID and whether access is mutable.
+        /// Each entry contains a component type ID and whether the access is
+        /// mutable.
         fn access(out: &mut Vec<(TypeId, bool)>);
 
         /// Returns the component-presence condition required by this query data.
         fn condition() -> QueryCondition;
 
-        /// Creates the state required to fetch this query data from a world.
+        /// Creates the state used to retrieve this query data from `world`.
         fn state(world: &World) -> Self::State<'_>;
 
-        /// Returns the component storage slots used to drive query iteration, if any.
+        /// Returns the component slots used to drive iteration, if any.
         fn driver(state: Self::State<'_>) -> Option<&[usize]>;
 
         /// Determines whether the specified entity slot matches this query data.
@@ -64,15 +72,21 @@ pub(crate) mod internal {
         /// Fetches this query data for the specified entity slot.
         fn fetch(state: Self::State<'_>, slot: usize) -> Self::Item<'_>;
 
-        /// Fetches an individual part of this query data for the specified entity slot.
+        /// Fetches the individual parts of this query data for the specified slot.
         fn fetch_part(state: Self::State<'_>, slot: usize) -> Self::Part<'_>;
 
-        /// Fetches the owned representation of this query data for the specified entity slot.
+        /// Fetches the owned representation of this query data for the specified slot.
         fn fetch_owned(world: &Rc<World>, slot: usize) -> Self::Owned;
     }
 
+    /// Internal interface for query data that supports mutable access.
+    ///
+    /// Extends [`QueryDataInternal`] with support for fetching query data
+    /// through mutable access.
     pub trait QueryDataMutInternal: QueryDataInternal {
-        /// The item produced when fetching this query data mutably.
+        /// The item returned when fetching this query data mutably.
+        ///
+        /// For mutable query data, this is the mutable counterpart of [`QueryDataInternal::Item`].
         type ItemMut<'w>;
 
         /// Fetches this query data mutably for the specified entity slot.
@@ -101,10 +115,17 @@ pub(crate) mod internal {
     }
 }
 
+/// Returns the occupied component slots of a storage, or an empty slice
+/// when no storage exists.
 pub(crate) fn storage_slots<T: Component>(storage: Option<&ComponentStorage<T>>) -> &[usize] {
     storage.map_or(&[], ComponentStorage::slots)
 }
 
+/// Returns the component cell at the specified slot.
+///
+/// # Panics
+///
+/// Panics if the storage is missing or the slot does not contain a component.
 fn storage_cell<T: Component>(storage: Option<&ComponentStorage<T>>, slot: usize) -> &Slot<T> {
     storage
         .and_then(|storage| storage.cell(slot))

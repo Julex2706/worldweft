@@ -15,13 +15,19 @@ use std::any::TypeId;
 use std::marker::PhantomData;
 
 /// Describes the conditions used to filter entities in a query.
+///
+/// Filters can be combined in tuples, requiring every filter in the tuple
+/// to match.
 pub trait QueryFilter: QueryFilterInternal {}
 
 use internal::*;
 pub(crate) mod internal {
     use super::*;
 
-    /// Describes the conditions used to filter entities in a query.
+    /// Internal interface for describing and evaluating query filters.
+    ///
+    /// Implementations define the component-presence conditions, evaluation
+    /// state, and matching behavior of a filter.
     pub trait QueryFilterInternal {
         /// The state required to evaluate this filter.
         type State<'w>: Copy;
@@ -29,10 +35,10 @@ pub(crate) mod internal {
         /// Returns the component-presence condition required by this filter.
         fn condition() -> QueryCondition;
 
-        /// Creates the state required to evaluate this filter from a world.
+        /// Creates the state required to evaluate this filter from `world`.
         fn state(world: &World) -> Self::State<'_>;
 
-        /// Returns the component storage slots used to drive query iteration, if any.
+        /// Returns the component slots used to drive iteration, if any.
         fn driver(state: Self::State<'_>) -> Option<&[usize]>;
 
         /// Determines whether the specified entity slot satisfies this filter.
