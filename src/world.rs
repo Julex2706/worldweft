@@ -651,6 +651,18 @@ impl World {
 
     // --- End of frame ---
 
+    /// Updates the built-in [`Time`] resource.
+    ///
+    /// Measures the actual time elapsed since the previous update and advances
+    /// the accumulated elapsed duration.
+    ///
+    /// Does nothing if the world does not contain a [`Time`] resource.
+    pub fn update_time(&mut self) {
+        if let Some(time) = self.get_resource_mut::<Time>() {
+            time.update();
+        }
+    }
+
     /// Applies all commands currently waiting in the deferred command queue.
     ///
     /// Deferred commands are executed in the order they were queued. The queue

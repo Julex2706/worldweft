@@ -984,6 +984,7 @@ Standalone `Left` and `Right` types are not exported. Use the variants as `Or::L
 - `remove_resource<T>() -> Option<T>`
 - `request_exit()`
 - `exit_requested() -> bool`
+- `update_time()` — updates the built-in `Time` resource using actual elapsed time.
 - `apply_commands()` — applies all pending deferred commands to the world.
 - `advance_events()` — advances event queues to the next frame, making pending events readable.
 

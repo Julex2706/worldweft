@@ -377,11 +377,12 @@ impl App {
         }
 
         let fixed = self.fixed_delta;
-        if let Some(time) = self.world_mut().get_resource_mut::<Time>() {
-            match fixed {
-                Some(delta) => time.advance(delta),
-                None => time.update(),
+        if let Some(delta) = fixed {
+            if let Some(time) = self.world_mut().get_resource_mut::<Time>() {
+                time.advance(delta);
             }
+        } else {
+            self.world_mut().update_time();
         }
 
         let events = self.poll_input();
