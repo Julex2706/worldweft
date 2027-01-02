@@ -15,85 +15,90 @@ use std::any::TypeId;
 use std::cell::{Ref, RefMut};
 use std::rc::Rc;
 
-pub(crate) mod private {
-    pub trait Sealed {}
-}
-
 /// Describes data that can be retrieved for each entity in a query.
 ///
 /// Implementations define how query data is accessed, matched, fetched,
 /// and represented in borrowed and owned forms.
-pub trait QueryData: private::Sealed {
-    /// The item produced when fetching this query data.
-    type Item<'w>;
-
-    /// The individual part of this query data.
-    type Part<'w>;
-
-    /// The owned representation of this query data.
-    type Owned: 'static;
-
-    /// The mutability requirements of this query data.
-    type Mutability: Mutability;
-
-    /// The state required to fetch this query data.
-    type State<'w>: Copy;
-
-    /// Adds the component access requirements of this query data to `out`.
-    ///
-    /// Each entry contains a component type ID and whether access is mutable.
-    fn access(out: &mut Vec<(TypeId, bool)>);
-
-    /// Returns the component-presence condition required by this query data.
-    fn condition() -> QueryCondition;
-
-    /// Creates the state required to fetch this query data from a world.
-    fn state(world: &World) -> Self::State<'_>;
-
-    /// Returns the component storage slots used to drive query iteration, if any.
-    fn driver(state: Self::State<'_>) -> Option<&[usize]>;
-
-    /// Determines whether the specified entity slot matches this query data.
-    fn matches(state: Self::State<'_>, slot: usize) -> bool;
-
-    /// Fetches this query data for the specified entity slot.
-    fn fetch(state: Self::State<'_>, slot: usize) -> Self::Item<'_>;
-
-    /// Fetches an individual part of this query data for the specified entity slot.
-    fn fetch_part(state: Self::State<'_>, slot: usize) -> Self::Part<'_>;
-
-    /// Fetches the owned representation of this query data for the specified entity slot.
-    fn fetch_owned(world: &Rc<World>, slot: usize) -> Self::Owned;
-}
+pub trait QueryData: QueryDataInternal {}
 
 /// Extends [`QueryData`] with mutable access to query data.
-pub trait QueryDataMut: QueryData {
-    /// The item produced when fetching this query data mutably.
-    type ItemMut<'w>;
+pub trait QueryDataMut: QueryData + QueryDataMutInternal {}
 
-    /// Fetches this query data mutably for the specified entity slot.
-    fn fetch_mut(state: Self::State<'_>, slot: usize) -> Self::ItemMut<'_>;
-}
+use internal::*;
+pub(crate) mod internal {
+    use super::*;
 
-/// Describes the mutability requirements of query data.
-pub trait Mutability {
-    /// Combines this mutability requirement with another.
-    ///
-    /// The resulting type represents the combined mutability requirements.
-    type Or<M: Mutability>: Mutability;
-}
+    pub trait QueryDataInternal {
+        /// The item produced when fetching this query data.
+        type Item<'w>;
 
-/// Marks query data as requiring read-only access.
-pub struct ReadOnly;
+        /// The individual part of this query data.
+        type Part<'w>;
 
-/// Marks query data as requiring mutable access.
-pub struct Mutable;
+        /// The owned representation of this query data.
+        type Owned: 'static;
 
-impl Mutability for ReadOnly {
-    type Or<M: Mutability> = M;
-}
-impl Mutability for Mutable {
-    type Or<M: Mutability> = Mutable;
+        /// The mutability requirements of this query data.
+        type Mutability: Mutability;
+
+        /// The state required to fetch this query data.
+        type State<'w>: Copy;
+
+        /// Adds the component access requirements of this query data to `out`.
+        ///
+        /// Each entry contains a component type ID and whether access is mutable.
+        fn access(out: &mut Vec<(TypeId, bool)>);
+
+        /// Returns the component-presence condition required by this query data.
+        fn condition() -> QueryCondition;
+
+        /// Creates the state required to fetch this query data from a world.
+        fn state(world: &World) -> Self::State<'_>;
+
+        /// Returns the component storage slots used to drive query iteration, if any.
+        fn driver(state: Self::State<'_>) -> Option<&[usize]>;
+
+        /// Determines whether the specified entity slot matches this query data.
+        fn matches(state: Self::State<'_>, slot: usize) -> bool;
+
+        /// Fetches this query data for the specified entity slot.
+        fn fetch(state: Self::State<'_>, slot: usize) -> Self::Item<'_>;
+
+        /// Fetches an individual part of this query data for the specified entity slot.
+        fn fetch_part(state: Self::State<'_>, slot: usize) -> Self::Part<'_>;
+
+        /// Fetches the owned representation of this query data for the specified entity slot.
+        fn fetch_owned(world: &Rc<World>, slot: usize) -> Self::Owned;
+    }
+
+    pub trait QueryDataMutInternal: QueryDataInternal {
+        /// The item produced when fetching this query data mutably.
+        type ItemMut<'w>;
+
+        /// Fetches this query data mutably for the specified entity slot.
+        fn fetch_mut(state: Self::State<'_>, slot: usize) -> Self::ItemMut<'_>;
+    }
+
+    /// Describes the mutability requirements of query data.
+    pub trait Mutability {
+        /// Combines this mutability requirement with another.
+        ///
+        /// The resulting type represents the combined mutability requirements.
+        type Or<M: Mutability>: Mutability;
+    }
+
+    /// Marks query data as requiring read-only access.
+    pub struct ReadOnly;
+
+    /// Marks query data as requiring mutable access.
+    pub struct Mutable;
+
+    impl Mutability for ReadOnly {
+        type Or<M: Mutability> = M;
+    }
+    impl Mutability for Mutable {
+        type Or<M: Mutability> = Mutable;
+    }
 }
 
 pub(crate) fn storage_slots<T: Component>(storage: Option<&ComponentStorage<T>>) -> &[usize] {
@@ -108,8 +113,8 @@ fn storage_cell<T: Component>(storage: Option<&ComponentStorage<T>>, slot: usize
 
 // --- () ---
 
-impl private::Sealed for () {}
-impl QueryData for () {
+impl QueryData for () {}
+impl QueryDataInternal for () {
     type Item<'w> = ();
     type Part<'w> = ();
     type Owned = ();
@@ -149,8 +154,8 @@ impl QueryData for () {
 
 // --- Entity ---
 
-impl private::Sealed for Entity {}
-impl QueryData for Entity {
+impl QueryData for Entity {}
+impl QueryDataInternal for Entity {
     type Item<'w> = Entity;
     type Part<'w> = Entity;
     type Owned = Entity;
@@ -190,8 +195,8 @@ impl QueryData for Entity {
 
 // --- &T ---
 
-impl<T: Component> private::Sealed for &T {}
-impl<T: Component> QueryData for &T {
+impl<T: Component> QueryData for &T {}
+impl<T: Component> QueryDataInternal for &T {
     type Item<'w> = Ref<'w, T>;
     type Part<'w> = Ref<'w, T>;
     type Owned = Shared<T>;
@@ -233,8 +238,8 @@ impl<T: Component> QueryData for &T {
 
 // --- &mut T ---
 
-impl<T: Component> private::Sealed for &mut T {}
-impl<T: Component> QueryData for &mut T {
+impl<T: Component> QueryData for &mut T {}
+impl<T: Component> QueryDataInternal for &mut T {
     type Item<'w> = Ref<'w, T>;
     type Part<'w> = RefMut<'w, T>;
     type Owned = Exclusive<T>;
@@ -274,7 +279,8 @@ impl<T: Component> QueryData for &mut T {
     }
 }
 
-impl<T: Component> QueryDataMut for &mut T {
+impl<T: Component> QueryDataMut for &mut T {}
+impl<T: Component> QueryDataMutInternal for &mut T {
     type ItemMut<'w> = RefMut<'w, T>;
 
     fn fetch_mut(state: Self::State<'_>, slot: usize) -> Self::ItemMut<'_> {
@@ -284,8 +290,8 @@ impl<T: Component> QueryDataMut for &mut T {
 
 // --- Option ---
 
-impl<D: QueryData> private::Sealed for Option<D> {}
-impl<D: QueryData> QueryData for Option<D> {
+impl<D: QueryData> QueryData for Option<D> {}
+impl<D: QueryData> QueryDataInternal for Option<D> {
     type Item<'w> = Option<D::Item<'w>>;
     type Part<'w> = Option<D::Part<'w>>;
     type Owned = Option<D::Owned>;
@@ -337,7 +343,8 @@ impl<D: QueryData> QueryData for Option<D> {
     }
 }
 
-impl<D: QueryDataMut> QueryDataMut for Option<D> {
+impl<D: QueryDataMut> QueryDataMut for Option<D> {}
+impl<D: QueryDataMut> QueryDataMutInternal for Option<D> {
     type ItemMut<'w> = Option<D::ItemMut<'w>>;
 
     fn fetch_mut(state: Self::State<'_>, slot: usize) -> Self::ItemMut<'_> {
@@ -353,17 +360,17 @@ impl<D: QueryDataMut> QueryDataMut for Option<D> {
 
 macro_rules! combined_mutability {
     ($H:ident) => {
-        <$H as QueryData>::Mutability
+        <$H as QueryDataInternal>::Mutability
     };
     ($H:ident, $($T:ident),+) => {
-        <<$H as QueryData>::Mutability as Mutability>::Or<combined_mutability!($($T),+)>
+        <<$H as QueryDataInternal>::Mutability as Mutability>::Or<combined_mutability!($($T),+)>
     };
 }
 
 macro_rules! impl_query_data_tuple {
     ($($T:ident),+) => {
-        impl<$($T: QueryData),+> private::Sealed for ($($T,)+) {}
-        impl<$($T: QueryData),+> QueryData for ($($T,)+) {
+        impl<$($T: QueryData),+> QueryData for ($($T,)+) {}
+        impl<$($T: QueryData),+> QueryDataInternal for ($($T,)+) {
             type Item<'w> = ($($T::Item<'w>,)+);
             type Part<'w> = ($($T::Part<'w>,)+);
             type Owned = ($($T::Owned,)+);
@@ -419,9 +426,13 @@ macro_rules! impl_query_data_tuple {
 
         impl<$($T: QueryData),+> QueryDataMut for ($($T,)+)
         where
-            ($($T,)+): QueryData<Mutability = Mutable>,
+            ($($T,)+): QueryDataInternal<Mutability = Mutable>,
+        {}
+        impl<$($T: QueryData),+> QueryDataMutInternal for ($($T,)+)
+        where
+            ($($T,)+): QueryDataInternal<Mutability = Mutable>,
         {
-            type ItemMut<'w> = <Self as QueryData>::Part<'w>;
+            type ItemMut<'w> = <Self as QueryDataInternal>::Part<'w>;
 
             fn fetch_mut(state: Self::State<'_>, slot: usize) -> Self::ItemMut<'_> {
                 Self::fetch_part(state, slot)
