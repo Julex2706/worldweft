@@ -19,25 +19,33 @@ pub(crate) mod private {
 }
 
 /// Describes the conditions used to filter entities in a query.
-pub trait QueryFilter: private::Sealed {
-    /// The state required to evaluate this filter.
-    type State<'w>: Copy;
+pub trait QueryFilter: QueryFilterInternal {}
 
-    /// Returns the component-presence condition required by this filter.
-    fn condition() -> QueryCondition;
+use internal::*;
+pub(crate) mod internal {
+    use super::*;
 
-    /// Creates the state required to evaluate this filter from a world.
-    fn state(world: &World) -> Self::State<'_>;
+    /// Describes the conditions used to filter entities in a query.
+    pub trait QueryFilterInternal {
+        /// The state required to evaluate this filter.
+        type State<'w>: Copy;
 
-    /// Returns the component storage slots used to drive query iteration, if any.
-    fn driver(state: Self::State<'_>) -> Option<&[usize]>;
+        /// Returns the component-presence condition required by this filter.
+        fn condition() -> QueryCondition;
 
-    /// Determines whether the specified entity slot satisfies this filter.
-    fn matches(state: Self::State<'_>, slot: usize) -> bool;
+        /// Creates the state required to evaluate this filter from a world.
+        fn state(world: &World) -> Self::State<'_>;
+
+        /// Returns the component storage slots used to drive query iteration, if any.
+        fn driver(state: Self::State<'_>) -> Option<&[usize]>;
+
+        /// Determines whether the specified entity slot satisfies this filter.
+        fn matches(state: Self::State<'_>, slot: usize) -> bool;
+    }
 }
 
-impl private::Sealed for () {}
-impl QueryFilter for () {
+impl QueryFilter for () {}
+impl QueryFilterInternal for () {
     type State<'w> = ();
 
     fn condition() -> QueryCondition {
@@ -64,8 +72,8 @@ impl QueryFilter for () {
 /// If the component type is not registered in the world, no entities match.
 pub struct With<T: Component>(PhantomData<T>);
 
-impl<T: Component> private::Sealed for With<T> {}
-impl<T: Component> QueryFilter for With<T> {
+impl<T: Component> QueryFilter for With<T> {}
+impl<T: Component> QueryFilterInternal for With<T> {
     type State<'w> = Option<&'w ComponentStorage<T>>;
 
     fn condition() -> QueryCondition {
@@ -95,8 +103,8 @@ impl<T: Component> QueryFilter for With<T> {
 /// matching entities satisfy this filter.
 pub struct Without<T: Component>(PhantomData<T>);
 
-impl<T: Component> private::Sealed for Without<T> {}
-impl<T: Component> QueryFilter for Without<T> {
+impl<T: Component> QueryFilter for Without<T> {}
+impl<T: Component> QueryFilterInternal for Without<T> {
     type State<'w> = Option<&'w ComponentStorage<T>>;
 
     fn condition() -> QueryCondition {
@@ -118,8 +126,8 @@ impl<T: Component> QueryFilter for Without<T> {
 
 macro_rules! impl_query_filter_tuple {
     ($($T:ident),+) => {
-        impl<$($T: QueryFilter),+> private::Sealed for ($($T,)+) {}
-        impl<$($T: QueryFilter),+> QueryFilter for ($($T,)+) {
+        impl<$($T: QueryFilter),+> QueryFilter for ($($T,)+) {}
+        impl<$($T: QueryFilter),+> QueryFilterInternal for ($($T,)+) {
             type State<'w> = ($($T::State<'w>,)+);
 
             fn condition() -> QueryCondition {

@@ -28,6 +28,7 @@ use super::QueryData;
 use super::data::{Mutability, Mutable, QueryDataMut};
 use super::filter::QueryFilter;
 use crate::system::access::QueryCondition;
+use crate::system::param::query::filter::internal::QueryFilterInternal;
 use crate::world::World;
 #[cfg(feature = "or_data")]
 use std::any::TypeId;
@@ -35,6 +36,7 @@ use std::any::TypeId;
 use std::marker::PhantomData;
 #[cfg(feature = "or_data")]
 use std::rc::Rc;
+use worldweft::system::param::query::data::internal::{QueryDataInternal, QueryDataMutInternal};
 
 #[cfg(feature = "or_data")]
 /// A value that contains either an `L` or an `R`.
@@ -262,10 +264,10 @@ impl<L, R: Default> From<Option<L>> for Or<L, R> {
 }
 
 #[cfg(feature = "or_data")]
-impl<L: QueryData, R: QueryData> super::data::private::Sealed for Or<L, R> {}
+impl<L: QueryData, R: QueryData> QueryData for Or<L, R> {}
 
 #[cfg(feature = "or_data")]
-impl<L: QueryData, R: QueryData> QueryData for Or<L, R> {
+impl<L: QueryData, R: QueryData> QueryDataInternal for Or<L, R> {
     type Item<'w> = Or<L::Item<'w>, R::Item<'w>>;
     type Part<'w> = Or<L::Part<'w>, R::Part<'w>>;
     type Owned = Or<L::Owned, R::Owned>;
@@ -321,7 +323,13 @@ impl<L: QueryData, R: QueryData> QueryData for Or<L, R> {
 }
 
 #[cfg(feature = "or_data")]
-impl<L: QueryData, R: QueryData> QueryDataMut for Or<L, R>
+impl<L: QueryData, R: QueryData> QueryDataMut for Or<L, R> where
+    Or<L, R>: for<'w> QueryData<State<'w> = (L::State<'w>, R::State<'w>), Mutability = Mutable>
+{
+}
+
+#[cfg(feature = "or_data")]
+impl<L: QueryData, R: QueryData> QueryDataMutInternal for Or<L, R>
 where
     Or<L, R>: for<'w> QueryData<State<'w> = (L::State<'w>, R::State<'w>), Mutability = Mutable>,
 {
@@ -590,10 +598,10 @@ impl<L, R: Default> From<Option<L>> for Xor<L, R> {
 }
 
 #[cfg(feature = "or_data")]
-impl<L: QueryData, R: QueryData> super::data::private::Sealed for Xor<L, R> {}
+impl<L: QueryData, R: QueryData> QueryData for Xor<L, R> {}
 
 #[cfg(feature = "or_data")]
-impl<L: QueryData, R: QueryData> QueryData for Xor<L, R> {
+impl<L: QueryData, R: QueryData> QueryDataInternal for Xor<L, R> {
     type Item<'w> = Xor<L::Item<'w>, R::Item<'w>>;
     type Part<'w> = Xor<L::Part<'w>, R::Part<'w>>;
     type Owned = Xor<L::Owned, R::Owned>;
@@ -658,7 +666,12 @@ impl<L: QueryData, R: QueryData> QueryData for Xor<L, R> {
 }
 
 #[cfg(feature = "or_data")]
-impl<L: QueryData, R: QueryData> QueryDataMut for Xor<L, R>
+impl<L: QueryData, R: QueryData> QueryDataMut for Xor<L, R> where
+    Xor<L, R>: for<'w> QueryData<State<'w> = (L::State<'w>, R::State<'w>), Mutability = Mutable>
+{
+}
+#[cfg(feature = "or_data")]
+impl<L: QueryData, R: QueryData> QueryDataMutInternal for Xor<L, R>
 where
     Xor<L, R>: for<'w> QueryData<State<'w> = (L::State<'w>, R::State<'w>), Mutability = Mutable>,
 {
@@ -673,9 +686,9 @@ where
     }
 }
 
-impl<L: QueryFilter, R: QueryFilter> super::filter::private::Sealed for Or<L, R> {}
+impl<L: QueryFilter, R: QueryFilter> QueryFilter for Or<L, R> {}
 
-impl<L: QueryFilter, R: QueryFilter> QueryFilter for Or<L, R> {
+impl<L: QueryFilter, R: QueryFilter> QueryFilterInternal for Or<L, R> {
     type State<'w> = (L::State<'w>, R::State<'w>);
 
     fn condition() -> QueryCondition {
@@ -695,9 +708,9 @@ impl<L: QueryFilter, R: QueryFilter> QueryFilter for Or<L, R> {
     }
 }
 
-impl<L: QueryFilter, R: QueryFilter> super::filter::private::Sealed for Xor<L, R> {}
+impl<L: QueryFilter, R: QueryFilter> QueryFilter for Xor<L, R> {}
 
-impl<L: QueryFilter, R: QueryFilter> QueryFilter for Xor<L, R> {
+impl<L: QueryFilter, R: QueryFilter> QueryFilterInternal for Xor<L, R> {
     type State<'w> = (L::State<'w>, R::State<'w>);
 
     fn condition() -> QueryCondition {
