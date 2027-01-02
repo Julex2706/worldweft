@@ -23,12 +23,12 @@
 //! to and from [`Result`] and [`Option`].
 
 #[cfg(feature = "or_data")]
-use super::QueryData;
-#[cfg(feature = "or_data")]
-use super::data::{Mutability, Mutable, QueryDataMut};
-use super::filter::QueryFilter;
+use super::data::{
+    QueryData, QueryDataMut,
+    internal::{Mutability, Mutable, QueryDataInternal, QueryDataMutInternal},
+};
+use super::filter::{QueryFilter, internal::QueryFilterInternal};
 use crate::system::access::QueryCondition;
-use crate::system::param::query::filter::internal::QueryFilterInternal;
 use crate::world::World;
 #[cfg(feature = "or_data")]
 use std::any::TypeId;
@@ -36,7 +36,6 @@ use std::any::TypeId;
 use std::marker::PhantomData;
 #[cfg(feature = "or_data")]
 use std::rc::Rc;
-use worldweft::system::param::query::data::internal::{QueryDataInternal, QueryDataMutInternal};
 
 #[cfg(feature = "or_data")]
 /// A value that contains either an `L` or an `R`.

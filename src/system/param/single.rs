@@ -11,7 +11,6 @@
 use super::query::Matches;
 use crate::entity::Entity;
 use crate::system::access::{ParamAccess, SystemAccess};
-use crate::system::param::private::Sealed;
 use crate::system::param::query::data::QueryData;
 use crate::system::param::query::filter::QueryFilter;
 use crate::system::param::{SystemParam, SystemParamInternal};
@@ -68,7 +67,6 @@ impl<D: QueryData, F: QueryFilter> DerefMut for Single<D, F> {
     }
 }
 
-impl<D: QueryData, F: QueryFilter> Sealed for Single<D, F> {}
 impl<D: QueryData, F: QueryFilter> SystemParam for Single<D, F> {}
 impl<D: QueryData, F: QueryFilter> SystemParamInternal for Single<D, F> {
     fn access(access: &mut SystemAccess) {

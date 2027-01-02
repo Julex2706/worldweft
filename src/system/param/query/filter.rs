@@ -14,10 +14,6 @@ use crate::world::World;
 use std::any::TypeId;
 use std::marker::PhantomData;
 
-pub(crate) mod private {
-    pub trait Sealed {}
-}
-
 /// Describes the conditions used to filter entities in a query.
 pub trait QueryFilter: QueryFilterInternal {}
 

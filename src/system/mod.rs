@@ -21,7 +21,7 @@
 
 use crate::helpers::for_each;
 use crate::system::access::SystemAccess;
-use crate::system::param::SystemParamInternal;
+use crate::system::param::internal::SystemParamInternal;
 use crate::world::World;
 use std::rc::Rc;
 

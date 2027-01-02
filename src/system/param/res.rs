@@ -24,7 +24,6 @@ use crate::world::World;
 use std::any::type_name;
 use std::ops::{Deref, DerefMut};
 use std::rc::Rc;
-use crate::system::param::private::Sealed;
 
 /// Provides shared access to a resource.
 ///
@@ -49,7 +48,6 @@ impl<T: Resource> Deref for Res<T> {
     }
 }
 
-impl<T: Resource> Sealed for Res<T> {}
 impl<T: Resource> SystemParam for Res<T> {}
 impl<T: Resource> SystemParamInternal for Res<T> {
     fn access(access: &mut SystemAccess) {
@@ -64,7 +62,6 @@ impl<T: Resource> SystemParamInternal for Res<T> {
     }
 }
 
-impl<T: Resource> Sealed for Option<Res<T>> {}
 impl<T: Resource> SystemParam for Option<Res<T>> {}
 impl<T: Resource> SystemParamInternal for Option<Res<T>> {
     fn access(access: &mut SystemAccess) {
@@ -124,7 +121,6 @@ impl<T: Resource> Drop for ResMut<T> {
     }
 }
 
-impl<T: Resource> Sealed for ResMut<T> {}
 impl<T: Resource> SystemParam for ResMut<T> {}
 impl<T: Resource> SystemParamInternal for ResMut<T> {
     fn access(access: &mut SystemAccess) {
@@ -139,7 +135,6 @@ impl<T: Resource> SystemParamInternal for ResMut<T> {
     }
 }
 
-impl<T: Resource> Sealed for Option<ResMut<T>> {}
 impl<T: Resource> SystemParam for Option<ResMut<T>> {}
 impl<T: Resource> SystemParamInternal for Option<ResMut<T>> {
     fn access(access: &mut SystemAccess) {

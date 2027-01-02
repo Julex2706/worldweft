@@ -27,7 +27,6 @@
 use self::filter::QueryFilter;
 use crate::entity::{Entity, EntityData};
 use crate::system::access::{ParamAccess, SystemAccess};
-use crate::system::param::private::Sealed;
 use crate::system::param::query::data::{QueryData, QueryDataMut};
 use crate::system::param::{SystemParam, SystemParamInternal};
 use crate::world::World;
@@ -171,7 +170,6 @@ impl<D: QueryDataMut, F: QueryFilter> Query<D, F> {
     }
 }
 
-impl<D: QueryData, F: QueryFilter> Sealed for Query<D, F> {}
 impl<D: QueryData, F: QueryFilter> SystemParam for Query<D, F> {}
 impl<D: QueryData, F: QueryFilter> SystemParamInternal for Query<D, F> {
     fn access(access: &mut SystemAccess) {

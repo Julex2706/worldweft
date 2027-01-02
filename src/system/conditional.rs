@@ -28,7 +28,7 @@
 use super::{IntoSystem, System};
 use crate::helpers::for_each;
 use crate::resource::events::Events;
-use crate::system::param::SystemParamInternal;
+use crate::system::param::internal::SystemParamInternal;
 use crate::world::World;
 use crate::{Event, Resource};
 

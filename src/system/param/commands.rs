@@ -24,7 +24,7 @@ use crate::entity::Entity;
 use crate::resource::{Resource, events::Events, exit::Exit, input::Input, time::Time};
 use crate::system::{
     access::SystemAccess,
-    param::{SystemParam, SystemParamInternal, private::Sealed},
+    param::{SystemParam, SystemParamInternal},
 };
 use crate::world::World;
 use std::any::TypeId;
@@ -132,7 +132,6 @@ impl Commands {
     }
 }
 
-impl Sealed for Commands {}
 impl SystemParam for Commands {}
 impl SystemParamInternal for Commands {
     fn access(_: &mut SystemAccess) {}

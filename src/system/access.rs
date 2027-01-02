@@ -90,25 +90,35 @@ impl QueryCondition {
             Self::Has(id) => Self::Lacks(id),
             Self::Lacks(id) => Self::Has(id),
             Self::Not(child) => *child,
-            Self::And(children) => {
-                Self::Or(children.into_iter().map(Self::negate).collect())
-            }
-            Self::Or(children) => {
-                Self::And(children.into_iter().map(Self::negate).collect())
-            }
+            Self::And(children) => Self::Or(children.into_iter().map(Self::negate).collect()),
+            Self::Or(children) => Self::And(children.into_iter().map(Self::negate).collect()),
         }
     }
 }
 
+/// Represents one possible combination of component presence requirements.
+///
+/// A clause is satisfiable when no component type is required to be both
+/// present and absent.
 #[derive(Clone, Default)]
 struct ConditionClause {
     with: HashSet<TypeId>,
     without: HashSet<TypeId>,
 }
 
-#[derive(Default)]
-pub(super) struct SystemAccess {
-    params: Vec<ParamAccess>,
+pub(crate) use internal::*;
+pub(crate) mod internal {
+    use super::*;
+
+    /// Tracks the data access requirements of a system's parameters.
+    ///
+    /// Used to detect conflicting access to resources and components. Component
+    /// access conflicts are ignored when the corresponding query conditions
+    /// guarantee that the queries cannot match the same entity.
+    #[derive(Default)]
+    pub struct SystemAccess {
+        pub(super) params: Vec<ParamAccess>,
+    }
 }
 
 impl SystemAccess {
@@ -132,7 +142,11 @@ impl SystemAccess {
     }
 }
 
-pub(super) struct ParamAccess {
+/// Describes the data access requirements of a single system parameter.
+///
+/// Records component and resource reads and writes, as well as the query
+/// condition that determines which entities the parameter can access.
+pub(crate) struct ParamAccess {
     name: &'static str,
     reads: Vec<TypeId>,
     writes: Vec<TypeId>,
