@@ -34,6 +34,9 @@ pub struct Time {
 }
 
 impl Time {
+    /// Creates a time resource with zero durations.
+    ///
+    /// Initializes the clock used to measure the next update.
     pub(crate) fn new() -> Self {
         Self {
             delta: Duration::ZERO,
@@ -76,6 +79,20 @@ impl Time {
         self.elapsed.as_secs_f32()
     }
 
+    /// Returns the approximate number of updates per second.
+    ///
+    /// Returns `0.0` if the delta is zero.
+    pub fn fps(&self) -> f32 {
+        if self.delta.is_zero() {
+            0.0
+        } else {
+            1.0 / self.delta.as_secs_f32()
+        }
+    }
+
+    /// Updates the time resource using the elapsed time since the previous update.
+    ///
+    /// Advances the accumulated duration and resets the clock for the next update.
     pub(crate) fn update(&mut self) {
         let now = Instant::now();
         let delta = now.duration_since(self.last_update);
@@ -83,6 +100,9 @@ impl Time {
         self.advance(delta);
     }
 
+    /// Advances the time resource by the specified duration.
+    ///
+    /// Sets the delta to `delta` and adds it to the accumulated elapsed duration.
     pub(crate) fn advance(&mut self, delta: Duration) {
         self.delta = delta;
         self.elapsed += delta;

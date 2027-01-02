@@ -847,6 +847,7 @@ The built-in `Time` resource starts at zero and updates before systems execute.
 - `delta_seconds()` — latest delta as `f32`.
 - `elapsed()` — accumulated frame duration.
 - `elapsed_seconds()` — accumulated elapsed time as `f32`.
+- `fps()` — approximate number of updates per second, based on the latest frame's delta.
 
 Use `App::set_fixed_delta` for deterministic updates.
 
