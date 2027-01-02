@@ -33,14 +33,14 @@ Add Worldweft to `Cargo.toml`:
 
 ```toml
 [dependencies]
-worldweft = "0.3.1"
+worldweft = "0.3.2"
 ```
 
 To enable alternative query data support:
 
 ```toml
 [dependencies]
-worldweft = { version = "0.3.1", features = ["or_data"] }
+worldweft = { version = "0.3.2", features = ["or_data"] }
 ```
 
 The crate requires Rust 1.85 or newer.

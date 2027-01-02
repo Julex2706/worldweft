@@ -432,7 +432,7 @@ dependencies = [
 
 [[package]]
 name = "worldweft"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "crossterm",
  "worldweft_macros",
@@ -440,7 +440,7 @@ dependencies = [
 
 [[package]]
 name = "worldweft_macros"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
