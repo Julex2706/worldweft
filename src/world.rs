@@ -241,15 +241,28 @@ impl World {
     /// Removes an entity's components and releases its slot for reuse.
     ///
     /// Advances the slot's generation before returning the new identifier to
-    /// the deferred entity allocator.
+    /// the deferred entity allocator. If the generation cannot be incremented,
+    /// the slot is permanently retired and cannot be reused.
     fn free_slot(&mut self, entity: Entity) {
-        let next = Entity::new(entity.index(), entity.generation().wrapping_add(1));
+        let Some(generation) = entity.generation().checked_add(1) else {
+            for storage in self.components.values_mut() {
+                storage.remove_slot(entity.index())
+            }
+
+            self.entities[entity.index()].alive = false;
+            return
+        };
+
+        let next = Entity::new(entity.index(), generation);
+
         for storage in self.components.values_mut() {
             storage.remove_slot(entity.index());
         }
+
         let slot = &mut self.entities[entity.index()];
         slot.alive = false;
         slot.id = next;
+
         self.deferred.borrow_mut().release(next);
     }
 
