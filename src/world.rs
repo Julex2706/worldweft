@@ -48,9 +48,19 @@ use std::rc::Rc;
 /// A newly created world contains the built-in [`Time`], [`Input`],
 /// [`Events`], and [`Exit`] resources.
 pub struct World {
+    /// Entity slots indexed by each entity's index.
+    ///
+    /// Slots remain allocated after despawning and can be reused with a
+    /// new generation.
     entities: Vec<EntityData>,
+
+    /// Type-erased component storages, indexed by component type.
     components: HashMap<TypeId, Box<dyn ErasedStorage>>,
+
+    /// Type-erased resources, indexed by resource type.
     resources: HashMap<TypeId, Box<dyn Any>>,
+
+    /// Shared queue of deferred commands issued through system parameters.
     pub(crate) deferred: Rc<RefCell<Deferred>>,
 }
 
@@ -89,6 +99,12 @@ impl World {
         EntityCommands::new(self, id)
     }
 
+    /// Spawns a child entity under an existing parent.
+    ///
+    /// The child is materialized immediately and receives a `ChildOf` component.
+    /// The parent's `Children` component is updated accordingly.
+    ///
+    /// Panics if the parent is not alive.
     pub(crate) fn spawn_child(&mut self, parent: Entity) -> EntityCommands<'_> {
         assert!(
             self.is_alive(parent),
@@ -99,6 +115,10 @@ impl World {
         EntityCommands::new(self, child)
     }
 
+    /// Materializes a child entity and attaches it to its parent.
+    ///
+    /// If the parent is no longer alive, the newly materialized child is
+    /// immediately despawned instead.
     pub(crate) fn spawn_child_at(&mut self, parent: Entity, child: Entity) {
         self.materialize(child);
         if !self.is_alive(parent) {
@@ -109,6 +129,10 @@ impl World {
         self.push_child(parent, child);
     }
 
+    /// Materializes a reserved entity identifier in the world's entity storage.
+    ///
+    /// Extends the entity slot vector with dead placeholders when necessary,
+    /// then marks the identifier's slot as alive.
     pub(crate) fn materialize(&mut self, entity: Entity) {
         while self.entities.len() <= entity.index() {
             let index = self.entities.len();
@@ -146,10 +170,16 @@ impl World {
         self.entities.iter().filter(|data| data.alive).count()
     }
 
+    /// Returns the slot index of an alive entity.
+    ///
+    /// Returns `None` if the entity identifier is not currently valid.
     pub(crate) fn slot_of(&self, entity: Entity) -> Option<usize> {
         self.is_alive(entity).then_some(entity.index())
     }
 
+    /// Returns the entity slot storage, including dead and placeholder slots.
+    ///
+    /// The returned slice is indexed by entity index.
     pub(crate) fn entity_slots(&self) -> &[EntityData] {
         &self.entities
     }
@@ -208,6 +238,10 @@ impl World {
         true
     }
 
+    /// Removes an entity's components and releases its slot for reuse.
+    ///
+    /// Advances the slot's generation before returning the new identifier to
+    /// the deferred entity allocator.
     fn free_slot(&mut self, entity: Entity) {
         let next = Entity::new(entity.index(), entity.generation().wrapping_add(1));
         for storage in self.components.values_mut() {
@@ -378,6 +412,7 @@ impl World {
 
     // --- Component storages ---
 
+    /// Returns the storage for a component type, if it has been created.
     pub(crate) fn storage<T: Component>(&self) -> Option<&ComponentStorage<T>> {
         self.components
             .get(&TypeId::of::<T>())?
@@ -385,6 +420,7 @@ impl World {
             .downcast_ref()
     }
 
+    /// Returns mutable access to an existing component storage, if present.
     fn storage_mut<T: Component>(&mut self) -> Option<&mut ComponentStorage<T>> {
         self.components
             .get_mut(&TypeId::of::<T>())?
@@ -392,6 +428,9 @@ impl World {
             .downcast_mut()
     }
 
+    /// Returns mutable access to a component storage, creating it if necessary.
+    ///
+    /// The storage is indexed by entity slot and is initially empty.
     fn storage_or_create<T: Component>(&mut self) -> &mut ComponentStorage<T> {
         self.components
             .entry(TypeId::of::<T>())
@@ -401,19 +440,29 @@ impl World {
             .expect("component storage has the wrong type")
     }
 
+    /// Inserts a component into its type-specific storage.
+    ///
+    /// Assumes the entity has already been validated by the caller.
     fn raw_insert<T: Component>(&mut self, entity: Entity, value: T) {
         self.storage_or_create().insert(entity.index(), value);
     }
 
+    /// Removes a component from its type-specific storage.
+    ///
+    /// Returns `true` if the component was present and removed.
     fn raw_remove<T: Component>(&mut self, entity: Entity) -> bool {
         self.storage_mut::<T>()
             .is_some_and(|storage| storage.remove(entity.index()))
     }
 
+    /// Returns mutable access to a component in its type-specific storage.
+    ///
+    /// Returns `None` if the storage or component does not exist.
     fn raw_get_mut<T: Component>(&mut self, entity: Entity) -> Option<&mut T> {
         self.storage_mut()?.get_mut(entity.index())
     }
 
+    /// Returns whether an entity's slot contains a component of the specified type.
     fn raw_has<T: Component>(&self, entity: Entity) -> bool {
         self.storage::<T>()
             .is_some_and(|storage| storage.contains(entity.index()))
@@ -421,12 +470,16 @@ impl World {
 
     // --- Hierarchy helpers ---
 
+    /// Returns the parent recorded by an entity's `ChildOf` component, if any.
     fn parent_of(&self, entity: Entity) -> Option<Entity> {
         self.storage::<ChildOf>()?
             .cell(entity.index())
             .map(|parent| parent.borrow().parent)
     }
 
+    /// Returns the children recorded by an entity's `Children` component.
+    ///
+    /// Returns an empty vector if the component is absent.
     fn children_of(&self, entity: Entity) -> Vec<Entity> {
         self.storage::<Children>()
             .and_then(|storage| storage.cell(entity.index()))
@@ -434,6 +487,9 @@ impl World {
             .unwrap_or_default()
     }
 
+    /// Adds a child to a parent's `Children` component.
+    ///
+    /// Creates the component if the parent does not already have one.
     fn push_child(&mut self, parent: Entity, child: Entity) {
         match self.raw_get_mut::<Children>(parent) {
             Some(children) => children.children.push(child),
@@ -446,6 +502,11 @@ impl World {
         }
     }
 
+    /// Detaches an entity from its current parent.
+    ///
+    /// Removes the entity's `ChildOf` component and removes it from the
+    /// parent's `Children` component. The parent's `Children` component is
+    /// also removed if it becomes empty.
     fn detach_from_parent(&mut self, entity: Entity) {
         let Some(parent) = self.parent_of(entity) else {
             return;
@@ -466,6 +527,11 @@ impl World {
         }
     }
 
+    /// Detaches all children from an entity.
+    ///
+    /// Removes the `ChildOf` component from each child that is still alive,
+    /// then removes the entity's `Children` component. The children themselves
+    /// remain alive.
     fn orphan_children(&mut self, entity: Entity) {
         for child in self.children_of(entity) {
             if self.is_alive(child) {
@@ -509,6 +575,9 @@ impl World {
             .map(Slot::get_mut)
     }
 
+    /// Returns the typed storage slot for a resource, if present.
+    ///
+    /// The slot provides interior mutability for shared resource access.
     pub(crate) fn resource_slot<T: Resource>(&self) -> Option<&Slot<T>> {
         self.resources.get(&TypeId::of::<T>())?.downcast_ref()
     }
@@ -569,14 +638,35 @@ impl World {
 
     // --- End of frame ---
 
-    pub(crate) fn apply_commands(&mut self) {
+    /// Applies all commands currently waiting in the deferred command queue.
+    ///
+    /// Deferred commands are executed in the order they were queued. The queue
+    /// is cleared before execution, so commands queued while applying the current
+    /// batch are left for a subsequent call.
+    ///
+    /// This method is called automatically by [`App`](crate::app::App) after its
+    /// systems have executed. When managing a [`World`] directly, call it explicitly
+    /// to apply deferred changes.
+    pub fn apply_commands(&mut self) {
         let commands = self.deferred.borrow_mut().take();
         for command in commands {
             command(self);
         }
     }
 
-    pub(crate) fn advance_events(&mut self) {
+    /// Advances the world's event queues to the next frame.
+    ///
+    /// Events sent during the previous frame become readable, while events that
+    /// were already readable are discarded. All systems within a frame should
+    /// have an opportunity to read the current events before this method is called.
+    ///
+    /// This method is called automatically by [`App`](crate::app::App) after its
+    /// systems have executed and deferred commands have been applied.
+    /// When managing a [`World`] directly, call it once per frame after processing
+    /// the current events.
+    ///
+    /// Does nothing if the [`Events`] resource is absent.
+    pub fn advance_events(&mut self) {
         if let Some(events) = self.get_resource_mut::<Events>() {
             events.advance();
         }

@@ -75,16 +75,38 @@ use std::{io, thread};
 /// manually controlling updates, which can be useful for testing or other
 /// forms of execution.
 pub struct App {
+    /// The world owned and managed by this application.
     world: Rc<World>,
+
+    /// Functions executed once during the first application update.
     startup: Vec<fn(&mut World)>,
+
+    /// Systems executed in registration order during each update.
     systems: Vec<System>,
+
+    /// Whether the startup routines have already been executed.
     started: bool,
+
+    /// Target duration of each frame in the terminal execution loop.
     frame_duration: Duration,
+
+    /// Optional fixed time delta used instead of measuring elapsed time.
     fixed_delta: Option<Duration>,
+
+    /// Terminal keyboard events waiting to be processed.
     terminal_events: Vec<KeyEvent>,
+
+    /// Queued batches of scripted keyboard events.
+    ///
+    /// Scripted input takes precedence over terminal input.
     scripted_input: VecDeque<Vec<KeyEvent>>,
 }
 
+/// Obtains mutable access to the world when its reference count is one.
+///
+/// # Panics
+///
+/// Panics if another strong reference to the world is still alive.
 fn unique(world: &mut Rc<World>) -> &mut World {
     Rc::get_mut(world).expect("a system parameter was kept alive after its system returned")
 }
@@ -267,6 +289,15 @@ impl App {
         result
     }
 
+    /// Runs the terminal execution loop until an exit is requested.
+    ///
+    /// Reads terminal events, executes application updates, flushes standard
+    /// output, and waits for the remaining frame duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if reading terminal input or flushing standard output
+    /// fails.
     fn run_loop(&mut self) -> io::Result<()> {
         while !self.world.exit_requested() {
             let frame_start = Instant::now();
@@ -352,6 +383,11 @@ impl App {
         world.advance_events();
     }
 
+    /// Retrieves the next batch of keyboard events to process.
+    ///
+    /// Returns the oldest scripted input batch if one is queued. Otherwise,
+    /// returns all accumulated terminal events and clears the terminal event
+    /// queue.
     fn poll_input(&mut self) -> Vec<KeyEvent> {
         match self.scripted_input.pop_front() {
             Some(events) => events,
@@ -463,11 +499,22 @@ impl Default for App {
 
 // --- Terminal handling ---
 
+/// Manages terminal settings that must be restored after application execution.
 struct TerminalGuard {
+    /// Whether keyboard enhancement was successfully enabled.
     enhanced: bool,
 }
 
 impl TerminalGuard {
+    /// Enables terminal raw mode and attempts to enable keyboard enhancement.
+    ///
+    /// Keyboard enhancement is optional. If the terminal does not support it
+    /// or enabling it fails, raw mode is still enabled and the guard is created
+    /// without keyboard enhancement.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if terminal raw mode cannot be enabled.
     fn enter() -> io::Result<Self> {
         enable_raw_mode()?;
         let enhanced = supports_keyboard_enhancement().unwrap_or(false)
@@ -481,6 +528,10 @@ impl TerminalGuard {
 }
 
 impl Drop for TerminalGuard {
+    /// Restores terminal settings when the guard is dropped.
+    ///
+    /// Disables keyboard enhancement if it was enabled, then disables raw mode.
+    /// Restoration errors are ignored.
     fn drop(&mut self) {
         if self.enhanced {
             let _ = crossterm::execute!(io::stdout(), PopKeyboardEnhancementFlags);
@@ -489,6 +540,14 @@ impl Drop for TerminalGuard {
     }
 }
 
+/// Reads all currently available terminal keyboard events.
+///
+/// Polls without waiting and collects key events until no more events are
+/// immediately available. Other terminal event types are ignored.
+///
+/// # Errors
+///
+/// Returns an error if polling or reading terminal events fails.
 fn read_key_events() -> io::Result<Vec<KeyEvent>> {
     let mut keys = Vec::new();
     while event::poll(Duration::ZERO)? {
@@ -499,6 +558,10 @@ fn read_key_events() -> io::Result<Vec<KeyEvent>> {
     Ok(keys)
 }
 
+/// Returns whether a keyboard event represents Ctrl+C.
+///
+/// Both lowercase and uppercase character codes are accepted. Key release
+/// events are excluded.
 fn is_ctrl_c(event: &KeyEvent) -> bool {
     event.kind != KeyEventKind::Release
         && matches!(event.code, Key::Char('c' | 'C'))

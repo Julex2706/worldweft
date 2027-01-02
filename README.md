@@ -985,6 +985,8 @@ Standalone `Left` and `Right` types are not exported. Use the variants as `Or::L
 - `remove_resource<T>() -> Option<T>`
 - `request_exit()`
 - `exit_requested() -> bool`
+- `apply_commands()` — applies all pending deferred commands to the world.
+- `advance_events()` — advances event queues to the next frame, making pending events readable.
 
 The world is publicly constructible with `World::new()`, although applications normally receive it through `App`.
 
