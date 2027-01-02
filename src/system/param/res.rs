@@ -124,7 +124,7 @@ impl<T: Resource> Drop for ResMut<T> {
 impl<T: Resource> SystemParam for ResMut<T> {}
 impl<T: Resource> SystemParamInternal for ResMut<T> {
     fn access(access: &mut SystemAccess) {
-        access.push(ParamAccess::of_resource::<T>(type_name::<Res<T>>(), true));
+        access.push(ParamAccess::of_resource::<T>(type_name::<ResMut<T>>(), true));
     }
 
     fn get_param(world: &Rc<World>) -> Self {

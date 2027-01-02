@@ -33,14 +33,17 @@ pub struct Entity {
 }
 
 impl Entity {
+    /// Creates an entity identifier from an index and generation.
     pub(crate) fn new(index: usize, generation: u32) -> Self {
         Self { index, generation }
     }
 
+    /// Returns the entity's storage index.
     pub(crate) fn index(self) -> usize {
         self.index
     }
 
+    /// Returns the entity's generation.
     pub(crate) fn generation(self) -> u32 {
         self.generation
     }
@@ -55,11 +58,15 @@ impl Entity {
 /// entity lifetimes and validate entity identifiers. It is not intended
 /// to be constructed or managed directly by application code.
 pub struct EntityData {
+    /// The identifier currently assigned to this slot.
     pub(crate) id: Entity,
+
+    /// Whether this slot currently represents a living entity.
     pub(crate) alive: bool,
 }
 
 impl EntityData {
+    /// Creates entity data for a living entity.
     pub(crate) fn new(id: Entity) -> Self {
         Self { id, alive: true }
     }

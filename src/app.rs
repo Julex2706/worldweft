@@ -527,11 +527,11 @@ impl TerminalGuard {
     }
 }
 
+/// Restores terminal settings when the guard is dropped.
+///
+/// Disables keyboard enhancement if it was enabled, then disables raw mode.
+/// Restoration errors are ignored.
 impl Drop for TerminalGuard {
-    /// Restores terminal settings when the guard is dropped.
-    ///
-    /// Disables keyboard enhancement if it was enabled, then disables raw mode.
-    /// Restoration errors are ignored.
     fn drop(&mut self) {
         if self.enhanced {
             let _ = crossterm::execute!(io::stdout(), PopKeyboardEnhancementFlags);
